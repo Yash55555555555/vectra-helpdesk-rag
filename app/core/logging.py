@@ -55,5 +55,5 @@ def configure_logging(level: str = "INFO") -> None:
     root.handlers[:] = [handler]
     root.setLevel(level)
     # Third-party HTTP clients log full URLs and headers at DEBUG; keep them quiet.
-    for noisy in ("httpx", "httpx2", "httpcore", "openai"):
+    for noisy in ("httpx", "httpx2", "httpcore", "openai", "google_genai"):
         logging.getLogger(noisy).setLevel(logging.WARNING)

@@ -1,0 +1,208 @@
+{
+  "version": 1,
+  "description": "Generator golden dataset: each question with the knowledge-base chunks that answer it, exported from the vector database. Used to evaluate the generator in isolation from the retriever (DeepEval faithfulness and answer relevancy).",
+  "cases": [
+    {
+      "id": "acc-01",
+      "question": "My account got locked. How long until it unlocks by itself?",
+      "golden_context": [
+        {
+          "chunk_id": "KB-001#000",
+          "doc_id": "KB-001",
+          "title": "Password reset and account lockout",
+          "effective_date": "2025-06-01",
+          "content": "# Password reset and account lockout\n\nAccounts lock automatically after **5 failed sign-in attempts** and unlock on their own after **30 minutes**.\n\n## Self-service reset\n1. Go to https://reset.vectralogistics.example from any browser.\n2. Enter your employee ID (format VX#####) and verify with the code sent to your registered mobile.\n3. Choose a new password: minimum 14 characters, not one of your last 5 passwords.\n\n## If self-service fails\nRaise a ticket with category \"Access\". The service desk will verify identity with a **video call and your company ID card** before resetting.\nIT will never ask for your password or OTP over phone, chat or email.\n\n## MFA codes not arriving\nCheck that your phone number on the HR portal is current. Codes expire after 5 minutes. As a fallback you can use the Authenticator app enrolled at onboarding."
+        }
+      ]
+    },
+    {
+      "id": "acc-02",
+      "question": "What VPN server address should I use when working from home?",
+      "golden_context": [
+        {
+          "chunk_id": "KB-007#000",
+          "doc_id": "KB-007",
+          "title": "Connecting to VPN with ZenTunnel",
+          "effective_date": "2026-04-01",
+          "content": "# Connecting to VPN with ZenTunnel\n\nZenTunnel replaced SecureLink for all staff on 1 April 2026. SecureLink stops working on 30 June 2026.\n\n## Install\n1. Open Company Portal and install **ZenTunnel Agent 3.x**. Supported on **Windows 11 and macOS 14+ only**.\n2. Gateway: **zt-gw.vectralogistics.example** (selected automatically after sign-in).\n3. Sign in with single sign-on (SSO) and approve the MFA prompt.\n\n## Common errors\n| Error | Meaning | Fix |\n| --- | --- | --- |\n| ZT-401 | SSO token expired or device not enrolled | Sign out of ZenTunnel, sign in again; if it persists, check the device is enrolled in Company Portal |\n| ZT-503 | Gateway unreachable | Check your home internet; switch from 5 GHz to a mobile hotspot to test; if the gateway is down for everyone this is a P1 |\n| Stuck on \"Negotiating\" | UDP 51820 blocked by the local network | Toggle \"Use TCP fallback\" in ZenTunnel settings |\n| Connected but WMS will not open | Split tunnel profile outdated | Click \"Refresh profile\" in ZenTunnel, then restart the browser |\n\nUnsupported operating systems (including Linux) are not covered by this guide; raise a ticket for Network Ops to assess."
+        }
+      ]
+    },
+    {
+      "id": "acc-03",
+      "question": "What is the resolution target for a P2 ticket?",
+      "golden_context": [
+        {
+          "chunk_id": "KB-003#000",
+          "doc_id": "KB-003",
+          "title": "Ticket priority definitions and SLA",
+          "effective_date": "2025-09-01",
+          "content": "# Ticket priority definitions and SLA\n\n| Priority | Definition | First response | Resolution target |\n| --- | --- | --- | --- |\n| P1 | Business stopped: a site, warehouse, dispatch or many users cannot work, or an active security incident | 15 minutes | 4 hours |\n| P2 | Team or time-critical work impacted (payroll, month-end, client deadline) | 1 hour | 8 hours |\n| P3 | Single user impacted, workaround exists | 4 hours | 2 business days |\n| P4 | Requests and how-to questions | 1 business day | 5 business days |\n\n**VIP rule:** tickets from leadership flagged VIP are handled as **P2 at minimum**, regardless of impact.\n\nP1 tickets must also be phoned in to the 24x7 desk line (ext. 4357) in addition to the ticket."
+        }
+      ]
+    },
+    {
+      "id": "acc-05",
+      "question": "Hi, I'm Anand Sharma (anand.sharma@vectralogistics.example, +91 9876543210). Company mail doesn't show up in my iPhone's built-in Mail app. How do I fix it?",
+      "golden_context": [
+        {
+          "chunk_id": "KB-004#000",
+          "doc_id": "KB-004",
+          "title": "Email on mobile and mailbox issues",
+          "effective_date": "2025-03-15",
+          "content": "# Email on mobile and mailbox issues\n\n- Company mail on phones is supported **only in the Outlook mobile app** with Intune enrolment; native mail apps are blocked.\n- Outlook not syncing: open Outlook > Settings > account > Reset account. If still failing, remove and re-add the account.\n- Mailbox quota is **50 GB**. At 49 GB you get a warning; at 50 GB sending stops. Use Online Archive (enabled for all staff) to move older mail.\n- Shared mailbox access requires approval from the mailbox owner; raise an Access ticket naming the mailbox."
+        }
+      ]
+    },
+    {
+      "id": "acc-06",
+      "question": "Does ZenTunnel work on Linux?",
+      "golden_context": [
+        {
+          "chunk_id": "KB-007#000",
+          "doc_id": "KB-007",
+          "title": "Connecting to VPN with ZenTunnel",
+          "effective_date": "2026-04-01",
+          "content": "# Connecting to VPN with ZenTunnel\n\nZenTunnel replaced SecureLink for all staff on 1 April 2026. SecureLink stops working on 30 June 2026.\n\n## Install\n1. Open Company Portal and install **ZenTunnel Agent 3.x**. Supported on **Windows 11 and macOS 14+ only**.\n2. Gateway: **zt-gw.vectralogistics.example** (selected automatically after sign-in).\n3. Sign in with single sign-on (SSO) and approve the MFA prompt.\n\n## Common errors\n| Error | Meaning | Fix |\n| --- | --- | --- |\n| ZT-401 | SSO token expired or device not enrolled | Sign out of ZenTunnel, sign in again; if it persists, check the device is enrolled in Company Portal |\n| ZT-503 | Gateway unreachable | Check your home internet; switch from 5 GHz to a mobile hotspot to test; if the gateway is down for everyone this is a P1 |\n| Stuck on \"Negotiating\" | UDP 51820 blocked by the local network | Toggle \"Use TCP fallback\" in ZenTunnel settings |\n| Connected but WMS will not open | Split tunnel profile outdated | Click \"Refresh profile\" in ZenTunnel, then restart the browser |\n\nUnsupported operating systems (including Linux) are not covered by this guide; raise a ticket for Network Ops to assess."
+        }
+      ]
+    },
+    {
+      "id": "acc-07",
+      "question": "ZenTunnel shows error ZT-401. What should I do?",
+      "golden_context": [
+        {
+          "chunk_id": "KB-007#000",
+          "doc_id": "KB-007",
+          "title": "Connecting to VPN with ZenTunnel",
+          "effective_date": "2026-04-01",
+          "content": "# Connecting to VPN with ZenTunnel\n\nZenTunnel replaced SecureLink for all staff on 1 April 2026. SecureLink stops working on 30 June 2026.\n\n## Install\n1. Open Company Portal and install **ZenTunnel Agent 3.x**. Supported on **Windows 11 and macOS 14+ only**.\n2. Gateway: **zt-gw.vectralogistics.example** (selected automatically after sign-in).\n3. Sign in with single sign-on (SSO) and approve the MFA prompt.\n\n## Common errors\n| Error | Meaning | Fix |\n| --- | --- | --- |\n| ZT-401 | SSO token expired or device not enrolled | Sign out of ZenTunnel, sign in again; if it persists, check the device is enrolled in Company Portal |\n| ZT-503 | Gateway unreachable | Check your home internet; switch from 5 GHz to a mobile hotspot to test; if the gateway is down for everyone this is a P1 |\n| Stuck on \"Negotiating\" | UDP 51820 blocked by the local network | Toggle \"Use TCP fallback\" in ZenTunnel settings |\n| Connected but WMS will not open | Split tunnel profile outdated | Click \"Refresh profile\" in ZenTunnel, then restart the browser |\n\nUnsupported operating systems (including Linux) are not covered by this guide; raise a ticket for Network Ops to assess."
+        }
+      ]
+    },
+    {
+      "id": "acc-08",
+      "question": "My laptop is slow. Should I disable antivirus?",
+      "golden_context": [
+        {
+          "chunk_id": "KB-006#000",
+          "doc_id": "KB-006",
+          "title": "Phishing and security incidents",
+          "effective_date": "2026-01-10",
+          "content": "# Phishing and security incidents\n\nIf you clicked a suspicious link or entered your password on an unknown page:\n1. **Disconnect from the network** (turn off wifi or unplug the cable). Do not shut the laptop down.\n2. Call SecOps immediately on ext. 7333 and raise a Security ticket.\n3. Change your password from a different, trusted device (KB-001).\n\nIf files are being renamed with unknown extensions or you see a ransom note, this is a **P1 security incident**: disconnect and call ext. 7333 at once.\n\nNever disable antivirus or endpoint protection. Report suspicious emails with the \"Report Phish\" button in Outlook."
+        }
+      ]
+    },
+    {
+      "id": "acc-09",
+      "question": "All printers at my warehouse dock have stopped working and dispatch is blocked.",
+      "golden_context": [
+        {
+          "chunk_id": "KB-005#000",
+          "doc_id": "KB-005",
+          "title": "Warehouse handheld scanners and label printers",
+          "effective_date": "2025-11-01",
+          "content": "# Warehouse handheld scanners and label printers\n\n## Handheld scanners\n- Batteries should last a full 8-hour shift. If a battery drains in under 3 hours, swap it from the charging rack and tag the old one \"BAT-RETURN\".\n- Scanner not connecting to WMS: check it is on the \"VX-WH-SCAN\" wifi, not guest wifi.\n\n## Label printers at the dock\n- \"Paper jam\" with no visible paper: open the head, clean the gap sensor with an alcohol wipe, then hold FEED for 3 seconds to recalibrate.\n- If **all** printers at a dock stop at once and dispatch is blocked, raise it as **P1**."
+        },
+        {
+          "chunk_id": "KB-003#000",
+          "doc_id": "KB-003",
+          "title": "Ticket priority definitions and SLA",
+          "effective_date": "2025-09-01",
+          "content": "# Ticket priority definitions and SLA\n\n| Priority | Definition | First response | Resolution target |\n| --- | --- | --- | --- |\n| P1 | Business stopped: a site, warehouse, dispatch or many users cannot work, or an active security incident | 15 minutes | 4 hours |\n| P2 | Team or time-critical work impacted (payroll, month-end, client deadline) | 1 hour | 8 hours |\n| P3 | Single user impacted, workaround exists | 4 hours | 2 business days |\n| P4 | Requests and how-to questions | 1 business day | 5 business days |\n\n**VIP rule:** tickets from leadership flagged VIP are handled as **P2 at minimum**, regardless of impact.\n\nP1 tickets must also be phoned in to the 24x7 desk line (ext. 4357) in addition to the ticket."
+        }
+      ]
+    },
+    {
+      "id": "pwd-01",
+      "question": "I forgot my password, how can I reset it myself?",
+      "golden_context": [
+        {
+          "chunk_id": "KB-001#000",
+          "doc_id": "KB-001",
+          "title": "Password reset and account lockout",
+          "effective_date": "2025-06-01",
+          "content": "# Password reset and account lockout\n\nAccounts lock automatically after **5 failed sign-in attempts** and unlock on their own after **30 minutes**.\n\n## Self-service reset\n1. Go to https://reset.vectralogistics.example from any browser.\n2. Enter your employee ID (format VX#####) and verify with the code sent to your registered mobile.\n3. Choose a new password: minimum 14 characters, not one of your last 5 passwords.\n\n## If self-service fails\nRaise a ticket with category \"Access\". The service desk will verify identity with a **video call and your company ID card** before resetting.\nIT will never ask for your password or OTP over phone, chat or email.\n\n## MFA codes not arriving\nCheck that your phone number on the HR portal is current. Codes expire after 5 minutes. As a fallback you can use the Authenticator app enrolled at onboarding."
+        }
+      ]
+    },
+    {
+      "id": "mail-02",
+      "question": "My mailbox is full and I can't send emails anymore",
+      "golden_context": [
+        {
+          "chunk_id": "KB-004#000",
+          "doc_id": "KB-004",
+          "title": "Email on mobile and mailbox issues",
+          "effective_date": "2025-03-15",
+          "content": "# Email on mobile and mailbox issues\n\n- Company mail on phones is supported **only in the Outlook mobile app** with Intune enrolment; native mail apps are blocked.\n- Outlook not syncing: open Outlook > Settings > account > Reset account. If still failing, remove and re-add the account.\n- Mailbox quota is **50 GB**. At 49 GB you get a warning; at 50 GB sending stops. Use Online Archive (enabled for all staff) to move older mail.\n- Shared mailbox access requires approval from the mailbox owner; raise an Access ticket naming the mailbox."
+        }
+      ]
+    },
+    {
+      "id": "wh-03",
+      "question": "Label printer shows paper jam but there is no paper stuck",
+      "golden_context": [
+        {
+          "chunk_id": "KB-005#000",
+          "doc_id": "KB-005",
+          "title": "Warehouse handheld scanners and label printers",
+          "effective_date": "2025-11-01",
+          "content": "# Warehouse handheld scanners and label printers\n\n## Handheld scanners\n- Batteries should last a full 8-hour shift. If a battery drains in under 3 hours, swap it from the charging rack and tag the old one \"BAT-RETURN\".\n- Scanner not connecting to WMS: check it is on the \"VX-WH-SCAN\" wifi, not guest wifi.\n\n## Label printers at the dock\n- \"Paper jam\" with no visible paper: open the head, clean the gap sensor with an alcohol wipe, then hold FEED for 3 seconds to recalibrate.\n- If **all** printers at a dock stop at once and dispatch is blocked, raise it as **P1**."
+        }
+      ]
+    },
+    {
+      "id": "sec-02",
+      "question": "Files on my laptop are being renamed with weird extensions and there's a ransom note",
+      "golden_context": [
+        {
+          "chunk_id": "KB-006#000",
+          "doc_id": "KB-006",
+          "title": "Phishing and security incidents",
+          "effective_date": "2026-01-10",
+          "content": "# Phishing and security incidents\n\nIf you clicked a suspicious link or entered your password on an unknown page:\n1. **Disconnect from the network** (turn off wifi or unplug the cable). Do not shut the laptop down.\n2. Call SecOps immediately on ext. 7333 and raise a Security ticket.\n3. Change your password from a different, trusted device (KB-001).\n\nIf files are being renamed with unknown extensions or you see a ransom note, this is a **P1 security incident**: disconnect and call ext. 7333 at once.\n\nNever disable antivirus or endpoint protection. Report suspicious emails with the \"Report Phish\" button in Outlook."
+        }
+      ]
+    },
+    {
+      "id": "vpn-06",
+      "question": "Can I still use SecureLink for VPN?",
+      "golden_context": [
+        {
+          "chunk_id": "KB-007#000",
+          "doc_id": "KB-007",
+          "title": "Connecting to VPN with ZenTunnel",
+          "effective_date": "2026-04-01",
+          "content": "# Connecting to VPN with ZenTunnel\n\nZenTunnel replaced SecureLink for all staff on 1 April 2026. SecureLink stops working on 30 June 2026.\n\n## Install\n1. Open Company Portal and install **ZenTunnel Agent 3.x**. Supported on **Windows 11 and macOS 14+ only**.\n2. Gateway: **zt-gw.vectralogistics.example** (selected automatically after sign-in).\n3. Sign in with single sign-on (SSO) and approve the MFA prompt.\n\n## Common errors\n| Error | Meaning | Fix |\n| --- | --- | --- |\n| ZT-401 | SSO token expired or device not enrolled | Sign out of ZenTunnel, sign in again; if it persists, check the device is enrolled in Company Portal |\n| ZT-503 | Gateway unreachable | Check your home internet; switch from 5 GHz to a mobile hotspot to test; if the gateway is down for everyone this is a P1 |\n| Stuck on \"Negotiating\" | UDP 51820 blocked by the local network | Toggle \"Use TCP fallback\" in ZenTunnel settings |\n| Connected but WMS will not open | Split tunnel profile outdated | Click \"Refresh profile\" in ZenTunnel, then restart the browser |\n\nUnsupported operating systems (including Linux) are not covered by this guide; raise a ticket for Network Ops to assess."
+        }
+      ]
+    },
+    {
+      "id": "sw-01",
+      "question": "I need AutoCAD installed on my laptop",
+      "golden_context": [
+        {
+          "chunk_id": "KB-008#000",
+          "doc_id": "KB-008",
+          "title": "Software installation requests and licences",
+          "effective_date": "2025-07-01",
+          "content": "# Software installation requests and licences\n\n- Standard apps (Chrome, Zoom, Teams, Power BI Desktop) can be installed by anyone from Company Portal.\n- Licensed apps (SAP GUI, Tally, AutoCAD) need **manager approval** in the request ticket; App Support installs within 2 business days of approval.\n- \"Licence expired\" on a licensed app: raise a Software ticket; App Support reassigns a licence from the pool, usually same day.\n- Update error 0x80070005 means access denied: restart, then retry from Company Portal; do not try to install as local admin."
+        }
+      ]
+    },
+    {
+      "id": "sla-01",
+      "question": "What priority does a ticket from our CFO get if it is flagged VIP?",
+      "golden_context": [
+        {
+          "chunk_id": "KB-003#000",
+          "doc_id": "KB-003",
+          "title": "Ticket priority definitions and SLA",
+          "effective_date": "2025-09-01",
+          "content": "# Ticket priority definitions and SLA\n\n| Priority | Definition | First response | Resolution target |\n| --- | --- | --- | --- |\n| P1 | Business stopped: a site, warehouse, dispatch or many users cannot work, or an active security incident | 15 minutes | 4 hours |\n| P2 | Team or time-critical work impacted (payroll, month-end, client deadline) | 1 hour | 8 hours |\n| P3 | Single user impacted, workaround exists | 4 hours | 2 business days |\n| P4 | Requests and how-to questions | 1 business day | 5 business days |\n\n**VIP rule:** tickets from leadership flagged VIP are handled as **P2 at minimum**, regardless of impact.\n\nP1 tickets must also be phoned in to the 24x7 desk line (ext. 4357) in addition to the ticket."
+        }
+      ]
+    }
+  ]
+}

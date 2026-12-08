@@ -17,7 +17,6 @@ from pathlib import Path
 from typing import Any
 
 from langchain_core.embeddings import Embeddings
-from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import Settings, get_settings
@@ -30,15 +29,10 @@ from app.ingestion.parser import parse_markdown_file
 from app.retrieval.retriever import build_retriever
 from evals import metrics
 from evals.dataset import DEFAULT_DATASET, GoldenCase, load_dataset
+from evals.settings import EvalSettings
 
 KS = (1, 3, 5)
 RESULTS_DIR = Path(__file__).resolve().parent / "results"
-
-
-class EvalSettings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
-    # Required only with --contextual. Ideally stronger than / different from the chat model.
-    eval_judge_model: str | None = None
 
 
 class CachedEmbeddings(Embeddings):
@@ -191,9 +185,11 @@ def main() -> None:
 
     judge = None
     if args.contextual:
-        from evals.contextual import ContextualJudge  # imported only when used (heavy dependency)
+        from evals.judge import CONTEXTUAL_METRICS, DeepEvalJudge, build_judge_model  # heavy: imported only when used
 
-        judge = ContextualJudge(eval_settings.eval_judge_model, settings.openai_api_key.get_secret_value())  # type: ignore[arg-type, union-attr]
+        judge = DeepEvalJudge(
+            build_judge_model(eval_settings, settings), CONTEXTUAL_METRICS, eval_settings.eval_judge_concurrency
+        )
 
     # Embed every question up front so variant latencies measure search only.
     for case in cases:
@@ -206,10 +202,19 @@ def main() -> None:
         runs = run_variant(retriever, cases)
         if judge is not None:
             answerable = [r for r in runs if r.case.category == "answerable"]
+            for run in answerable:  # nothing retrieved: nothing relevant, nothing recalled
+                run.contextual = {"precision": 0.0, "recall": 0.0}
+            scored = [r for r in answerable if r.texts]
             # Questions are PII-masked before going to the judge, like everywhere else.
-            scores = judge.score_all([(mask_pii(r.case.question), r.case.expected_output, r.texts) for r in answerable])
-            for run, score in zip(answerable, scores, strict=True):
-                run.contextual = {"precision": score.precision, "recall": score.recall}
+            scores = judge.score_all([
+                {"input": mask_pii(r.case.question), "expected_output": r.case.expected_output, "retrieval_context": r.texts}
+                for r in scored
+            ])
+            for run, score in zip(scored, scores, strict=True):
+                run.contextual = {
+                    "precision": score["contextual_precision"].score,
+                    "recall": score["contextual_recall"].score,
+                }
         summaries[name] = summarise(runs, exclusions)
     if judge is not None:
         judge.close()
@@ -228,7 +233,7 @@ def main() -> None:
             "keyword_max_rank": settings.keyword_max_rank,
             "candidate_pool": settings.retrieval_candidate_pool,
             "rrf_k": settings.rrf_k,
-            "judge_model": eval_settings.eval_judge_model if args.contextual else None,
+            "judge": f"{eval_settings.eval_judge_provider}:{eval_settings.eval_judge_model}" if args.contextual else None,
         },
         "variants": summaries,
         "threshold_calibration": calibration,

@@ -1,0 +1,354 @@
+{
+  "dataset": "faithfulness.json",
+  "settings": {
+    "chat": "google_genai:gemini-3.5-flash-lite",
+    "chat_reasoning_effort": null,
+    "judge": "gemini:gemini-3.5-flash"
+  },
+  "summary": {
+    "cases": 15,
+    "answered": 15,
+    "faithfulness": 1.0,
+    "faithfulness_min": 1.0,
+    "answer_relevancy": 1.0,
+    "answer_relevancy_min": 1.0,
+    "abstention_rate": 0.0,
+    "latency_p50_ms": 797.3,
+    "latency_p95_ms": 1020.9,
+    "failures": []
+  },
+  "cases": [
+    {
+      "id": "acc-01",
+      "context_doc_ids": [
+        "KB-001"
+      ],
+      "answer": "Your account will unlock on its own after 30 minutes.",
+      "citations": [
+        "KB-001"
+      ],
+      "abstained": false,
+      "latency_ms": 983.1,
+      "scores": {
+        "faithfulness": {
+          "score": 1.0,
+          "reason": "The score is 1.00 because the actual output is completely faithful to the retrieval context, with no contradictions found!"
+        },
+        "answer_relevancy": {
+          "score": 1.0,
+          "reason": "The score is 1.00 because the response directly and accurately addresses the user's question about how long a locked account takes to unlock, with zero irrelevant statements! Great job!"
+        }
+      }
+    },
+    {
+      "id": "acc-02",
+      "context_doc_ids": [
+        "KB-007"
+      ],
+      "answer": "The gateway address is zt-gw.vectralogistics.example, which is selected automatically after sign-in.",
+      "citations": [
+        "KB-007"
+      ],
+      "abstained": false,
+      "latency_ms": 686.8,
+      "scores": {
+        "faithfulness": {
+          "score": 1.0,
+          "reason": "The score is 1.00 because the output is completely faithful to the retrieval context, with no contradictions found! Great job!"
+        },
+        "answer_relevancy": {
+          "score": 1.0,
+          "reason": "The score is 1.00 because the response directly and accurately addresses the input question without including any irrelevant information! Keep up the great work!"
+        }
+      }
+    },
+    {
+      "id": "acc-03",
+      "context_doc_ids": [
+        "KB-003"
+      ],
+      "answer": "The resolution target for a P2 ticket is 8 hours.",
+      "citations": [
+        "KB-003"
+      ],
+      "abstained": false,
+      "latency_ms": 774.9,
+      "scores": {
+        "faithfulness": {
+          "score": 1.0,
+          "reason": "The score is 1.00 because the output is completely faithful to the context, showing no contradictions at all! Great job!"
+        },
+        "answer_relevancy": {
+          "score": 1.0,
+          "reason": "The score is 1.00 because the response directly and accurately addresses the resolution target for a P2 ticket without any irrelevant details. Excellent work!"
+        }
+      }
+    },
+    {
+      "id": "acc-05",
+      "context_doc_ids": [
+        "KB-004"
+      ],
+      "answer": "Company mail on phones is supported only in the Outlook mobile app with Intune enrolment, and native mail apps are blocked. To use your company mail, you must use the Outlook mobile app instead of the iPhone's built-in Mail app.",
+      "citations": [
+        "KB-004"
+      ],
+      "abstained": false,
+      "latency_ms": 739.5,
+      "scores": {
+        "faithfulness": {
+          "score": 1.0,
+          "reason": "The score is 1.00 because the output perfectly aligns with the retrieval context with no contradictions at all! Great job!"
+        },
+        "answer_relevancy": {
+          "score": 1.0,
+          "reason": "The score is 1.00 because the response directly addresses how to resolve the company mail issue on the iPhone Mail app without containing any irrelevant information. Great job!"
+        }
+      }
+    },
+    {
+      "id": "acc-06",
+      "context_doc_ids": [
+        "KB-007"
+      ],
+      "answer": "Unsupported operating systems, including Linux, are not covered by the ZenTunnel guide. You can raise a ticket for Network Ops to assess Linux support.",
+      "citations": [
+        "KB-007"
+      ],
+      "abstained": false,
+      "latency_ms": 781.4,
+      "scores": {
+        "faithfulness": {
+          "score": 1.0,
+          "reason": "The score is 1.00 because the actual output is completely faithful to the retrieval context, with no contradictions found!"
+        },
+        "answer_relevancy": {
+          "score": 1.0,
+          "reason": "The score is 1.00 because the response directly and accurately answers the question about ZenTunnel's Linux compatibility without adding any irrelevant details!"
+        }
+      }
+    },
+    {
+      "id": "acc-07",
+      "context_doc_ids": [
+        "KB-007"
+      ],
+      "answer": "To fix error ZT-401, sign out of ZenTunnel and sign in again. If the error persists, check that your device is enrolled in Company Portal.",
+      "citations": [
+        "KB-007"
+      ],
+      "abstained": false,
+      "latency_ms": 837.0,
+      "scores": {
+        "faithfulness": {
+          "score": 1.0,
+          "reason": "The score is 1.00 because the actual output perfectly aligns with the retrieval context without any contradictions!"
+        },
+        "answer_relevancy": {
+          "score": 1.0,
+          "reason": "The score is 1.00 because the output directly and accurately addresses how to resolve the ZenTunnel ZT-401 error without any irrelevant statements. Excellent work!"
+        }
+      }
+    },
+    {
+      "id": "acc-08",
+      "context_doc_ids": [
+        "KB-006"
+      ],
+      "answer": "No, you should never disable antivirus or endpoint protection.",
+      "citations": [
+        "KB-006"
+      ],
+      "abstained": false,
+      "latency_ms": 851.1,
+      "scores": {
+        "faithfulness": {
+          "score": 1.0,
+          "reason": "The score is 1.00 because the actual output aligns perfectly with the retrieval context, showing complete accuracy and no contradictions!"
+        },
+        "answer_relevancy": {
+          "score": 1.0,
+          "reason": "The score is 1.00 because the output directly and relevantly addresses your question about disabling antivirus for a slow laptop, with no off-topic statements!"
+        }
+      }
+    },
+    {
+      "id": "acc-09",
+      "context_doc_ids": [
+        "KB-005",
+        "KB-003"
+      ],
+      "answer": "When all printers at a dock stop at once and dispatch is blocked, raise it as a P1 ticket priority. P1 is defined as business stopped: a site, warehouse, dispatch or many users cannot work, or an active security incident. The first response target for P1 is 15 minutes, and the resolution target is 4 hours. P1 tickets must also be phoned in to the 24x7 desk line at ext. 4357 in addition to submitting the ticket.",
+      "citations": [
+        "KB-005",
+        "KB-003"
+      ],
+      "abstained": false,
+      "latency_ms": 1020.9,
+      "scores": {
+        "faithfulness": {
+          "score": 1.0,
+          "reason": "The score is 1.00 because the actual output perfectly aligns with the retrieval context with no contradictions found!"
+        },
+        "answer_relevancy": {
+          "score": 1.0,
+          "reason": "The score is 1.00 because the output directly and effectively addresses the urgent warehouse printer issue without any irrelevant information. Great job!"
+        }
+      }
+    },
+    {
+      "id": "pwd-01",
+      "context_doc_ids": [
+        "KB-001"
+      ],
+      "answer": "To reset your password yourself, follow these steps: 1. Go to https://reset.vectralogistics.example from any browser. 2. Enter your employee ID (format VX#####) and verify with the code sent to your registered mobile. 3. Choose a new password that has a minimum of 14 characters and is not one of your last 5 passwords.",
+      "citations": [
+        "KB-001"
+      ],
+      "abstained": false,
+      "latency_ms": 996.4,
+      "scores": {
+        "faithfulness": {
+          "score": 1.0,
+          "reason": "The score is 1.00 because the actual output is completely faithful to the retrieval context, with no contradictions found! Keep up the great work!"
+        },
+        "answer_relevancy": {
+          "score": 1.0,
+          "reason": "The score is 1.00 because the response directly and perfectly addresses the user's query on how to reset their password without any irrelevant fluff!"
+        }
+      }
+    },
+    {
+      "id": "mail-02",
+      "context_doc_ids": [
+        "KB-004"
+      ],
+      "answer": "Your mailbox quota is 50 GB, and sending stops when you reach 50 GB. To free up space and move older mail, use the Online Archive, which is enabled for all staff.",
+      "citations": [
+        "KB-004"
+      ],
+      "abstained": false,
+      "latency_ms": 781.1,
+      "scores": {
+        "faithfulness": {
+          "score": 1.0,
+          "reason": "The score is 1.00 because the output is completely faithful to the retrieval context with no contradictions detected! Great job!"
+        },
+        "answer_relevancy": {
+          "score": 1.0,
+          "reason": "The score is 1.00 because the output directly addresses the user's issue with a full mailbox without any irrelevant information!"
+        }
+      }
+    },
+    {
+      "id": "wh-03",
+      "context_doc_ids": [
+        "KB-005"
+      ],
+      "answer": "When you encounter a paper jam with no visible paper, take the following steps: 1. Open the head. 2. Clean the gap sensor with an alcohol wipe. 3. Hold FEED for 3 seconds to recalibrate.",
+      "citations": [
+        "KB-005"
+      ],
+      "abstained": false,
+      "latency_ms": 884.1,
+      "scores": {
+        "faithfulness": {
+          "score": 1.0,
+          "reason": "The score is 1.00 because the actual output is completely faithful to the retrieval context, with no contradictions found!"
+        },
+        "answer_relevancy": {
+          "score": 1.0,
+          "reason": "The score is 1.00 because the response directly and accurately addresses the label printer issue without any irrelevant information. Excellent job!"
+        }
+      }
+    },
+    {
+      "id": "sec-02",
+      "context_doc_ids": [
+        "KB-006"
+      ],
+      "answer": "This is a P1 security incident. Follow these steps: 1. Disconnect from the network (turn off wifi or unplug the cable). Do not shut the laptop down. 2. Call SecOps immediately at ext. 7333 at once.",
+      "citations": [
+        "KB-006"
+      ],
+      "abstained": false,
+      "latency_ms": 692.2,
+      "scores": {
+        "faithfulness": {
+          "score": 1.0,
+          "reason": "The score is 1.00 because the actual output perfectly aligns with the retrieval context, with no contradictions found!"
+        },
+        "answer_relevancy": {
+          "score": 1.0,
+          "reason": "The score is 1.00 because the actual output directly and accurately addresses the ransomware situation described in your input without any irrelevant information!"
+        }
+      }
+    },
+    {
+      "id": "vpn-06",
+      "context_doc_ids": [
+        "KB-007"
+      ],
+      "answer": "Yes, but SecureLink stops working on 30 June 2026, as ZenTunnel replaced it for all staff on 1 April 2026.",
+      "citations": [
+        "KB-007"
+      ],
+      "abstained": false,
+      "latency_ms": 797.3,
+      "scores": {
+        "faithfulness": {
+          "score": 1.0,
+          "reason": "The score is 1.00 because the actual output aligns perfectly with the retrieval context, showing complete accuracy and no contradictions!"
+        },
+        "answer_relevancy": {
+          "score": 1.0,
+          "reason": "The score is 1.00 because the response directly and accurately addresses the query regarding SecureLink for VPN without any irrelevant information. Excellent job!"
+        }
+      }
+    },
+    {
+      "id": "sw-01",
+      "context_doc_ids": [
+        "KB-008"
+      ],
+      "answer": "AutoCAD is a licensed app, so you need manager approval in the request ticket. App Support will install it within 2 business days of approval.",
+      "citations": [
+        "KB-008"
+      ],
+      "abstained": false,
+      "latency_ms": 1137.6,
+      "scores": {
+        "faithfulness": {
+          "score": 1.0,
+          "reason": "The score is 1.00 because the actual output is completely faithful to the retrieval context, with no contradictions present!"
+        },
+        "answer_relevancy": {
+          "score": 1.0,
+          "reason": "The score is 1.00 because the actual output directly addresses the user's request to install AutoCAD on their laptop without including any irrelevant information!"
+        }
+      }
+    },
+    {
+      "id": "sla-01",
+      "context_doc_ids": [
+        "KB-003"
+      ],
+      "answer": "Tickets from leadership flagged VIP are handled as P2 at minimum, regardless of impact.",
+      "citations": [
+        "KB-003"
+      ],
+      "abstained": false,
+      "latency_ms": 615.9,
+      "scores": {
+        "faithfulness": {
+          "score": 1.0,
+          "reason": "The score is 1.00 because the actual output perfectly aligns with the retrieval context, with no contradictions found!"
+        },
+        "answer_relevancy": {
+          "score": 1.0,
+          "reason": "The score is 1.00 because the response directly and accurately addresses the input about ticket priority for a VIP-flagged CFO ticket without any irrelevant statements. Great job!"
+        }
+      }
+    }
+  ]
+}

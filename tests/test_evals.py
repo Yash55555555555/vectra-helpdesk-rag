@@ -1,13 +1,16 @@
 """Tests for the evaluation metrics and the golden dataset itself."""
 
+import ast
 from datetime import date
+from pathlib import Path
 
 import pytest
 
 from app.core.policy import exclusion_reason
 from app.ingestion.parser import parse_markdown_file
 from evals import metrics
-from evals.dataset import GoldenCase, load_dataset
+from app.ingestion.chunker import chunk_document
+from evals.dataset import GoldenCase, load_dataset, load_faithfulness_dataset
 from tests.conftest import KB_DIR
 
 # ---------------------------------------------------------------- metrics
@@ -75,3 +78,30 @@ def test_every_required_fact_appears_in_a_relevant_article(articles) -> None:
 def test_case_labels_must_match_category() -> None:
     with pytest.raises(ValueError, match="answerable cases need"):
         GoldenCase(id="x", category="answerable", question="q", relevant_doc_ids=[], required_facts=[], expected_output="a")
+
+
+# ---------------------------------------------------------------- generator dataset
+
+
+def test_faithfulness_dataset_matches_retrieval_labels() -> None:
+    golden = {case.id: case for case in load_dataset().cases}
+    cases = load_faithfulness_dataset().cases
+    assert len(cases) == 15
+    for case in cases:
+        assert case.question == golden[case.id].question
+        assert list(dict.fromkeys(c.doc_id for c in case.golden_context)) == golden[case.id].relevant_doc_ids
+
+
+def test_golden_context_is_the_current_chunker_output(articles) -> None:
+    """The exported chunks must equal what ingestion produces today; if chunking changes,
+    re-ingest and rebuild the dataset (python -m evals.build_faithfulness_dataset)."""
+    chunks = {c.chunk_id: c.content for doc in articles.values() for c in chunk_document(doc, max_tokens=400)}
+    for case in load_faithfulness_dataset().cases:
+        for chunk in case.golden_context:
+            assert chunk.content == chunks[chunk.chunk_id], f"{case.id}: {chunk.chunk_id} is stale"
+
+
+def test_generator_eval_is_isolated_from_retrieval_and_database() -> None:
+    source = (Path(__file__).resolve().parent.parent / "evals" / "run_generator_eval.py").read_text(encoding="utf-8")
+    imported = {node.module for node in ast.walk(ast.parse(source)) if isinstance(node, ast.ImportFrom)}
+    assert not {m for m in imported if m and m.startswith(("app.retrieval", "app.db"))}

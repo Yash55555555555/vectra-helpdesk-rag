@@ -27,8 +27,14 @@ class Settings(BaseSettings):
     # EMBEDDING_DIMENSIONS must match the vector column created by the migration.
     embedding_model: str = Field(min_length=1)
     embedding_dimensions: int = Field(gt=0, le=16000)
-    # Deliberately no default: the chat model is a production decision (Phase 3).
+    # Deliberately no default: the chat model is a production decision. Optional at load
+    # time (ingestion does not need it); build_chat_model fails fast if it is missing.
+    # Embeddings stay on OpenAI: stored vectors must come from the same embedding model.
+    chat_provider: Literal["openai", "google_genai"] = "openai"
     chat_model: str | None = None
+    google_api_key: SecretStr | None = None  # needed only when chat_provider=google_genai
+    # OpenAI reasoning models only (e.g. "low"); None = the model's own default.
+    chat_reasoning_effort: str | None = None
 
     # --- Retrieval (tuning values; see evals/ for how they were chosen) ---
     retrieval_mode: Literal["dense", "hybrid"] = "hybrid"
@@ -48,8 +54,8 @@ class Settings(BaseSettings):
     chunk_max_tokens: int = Field(default=400, ge=50, le=8000)
     knowledge_base_dir: Path = Path("data")
 
-    openai_timeout_seconds: float = Field(default=20.0, gt=0)
-    openai_max_retries: int = Field(default=2, ge=0, le=5)
+    llm_timeout_seconds: float = Field(default=20.0, gt=0)
+    llm_max_retries: int = Field(default=2, ge=0, le=5)
 
     db_pool_size: int = Field(default=5, ge=1)
     db_max_overflow: int = Field(default=5, ge=0)
