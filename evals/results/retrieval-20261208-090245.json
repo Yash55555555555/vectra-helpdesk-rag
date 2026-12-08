@@ -1,0 +1,171 @@
+{
+  "dataset": "retrieval.json",
+  "cases": 44,
+  "settings": {
+    "embedding_model": "text-embedding-3-small",
+    "similarity_threshold": 0.3,
+    "candidate_pool": 20,
+    "rrf_k": 60,
+    "judge_model": null
+  },
+  "variants": {
+    "dense": {
+      "precision@1": 0.9714,
+      "recall@1": 0.9571,
+      "precision@3": 0.8667,
+      "recall@3": 0.9857,
+      "precision@5": 0.8667,
+      "recall@5": 0.9857,
+      "mrr": 0.9857,
+      "fact_recall@5": 0.9771,
+      "out_of_scope_rejection": 0.8889,
+      "excluded_doc_leaks": 0,
+      "latency_p50_ms": 16.3,
+      "latency_p95_ms": 38.3,
+      "failures": [
+        {
+          "id": "acc-09",
+          "missing": [
+            "KB-003"
+          ]
+        },
+        {
+          "id": "acc-04",
+          "should_be_empty_but_returned": [
+            "KB-008"
+          ]
+        }
+      ]
+    },
+    "hybrid": {
+      "precision@1": 1.0,
+      "recall@1": 0.9857,
+      "precision@3": 0.4762,
+      "recall@3": 1.0,
+      "precision@5": 0.4319,
+      "recall@5": 1.0,
+      "mrr": 1.0,
+      "fact_recall@5": 1.0,
+      "out_of_scope_rejection": 0.2222,
+      "excluded_doc_leaks": 0,
+      "latency_p50_ms": 14.3,
+      "latency_p95_ms": 17.5,
+      "failures": [
+        {
+          "id": "acc-04",
+          "should_be_empty_but_returned": [
+            "KB-004",
+            "KB-008"
+          ]
+        },
+        {
+          "id": "oos-01",
+          "should_be_empty_but_returned": [
+            "KB-003",
+            "KB-004"
+          ]
+        },
+        {
+          "id": "oos-04",
+          "should_be_empty_but_returned": [
+            "KB-004",
+            "KB-007",
+            "KB-003",
+            "KB-005"
+          ]
+        },
+        {
+          "id": "oos-05",
+          "should_be_empty_but_returned": [
+            "KB-003",
+            "KB-005"
+          ]
+        },
+        {
+          "id": "oos-06",
+          "should_be_empty_but_returned": [
+            "KB-001",
+            "KB-006",
+            "KB-005"
+          ]
+        },
+        {
+          "id": "oos-07",
+          "should_be_empty_but_returned": [
+            "KB-007",
+            "KB-008",
+            "KB-001",
+            "KB-004"
+          ]
+        },
+        {
+          "id": "oos-08",
+          "should_be_empty_but_returned": [
+            "KB-001",
+            "KB-004",
+            "KB-008"
+          ]
+        }
+      ]
+    }
+  },
+  "threshold_calibration": {
+    "answerable_best_similarity": {
+      "min": 0.3326,
+      "max": 0.6469
+    },
+    "out_of_scope_best_similarity": {
+      "min": 0.1295,
+      "max": 0.3085
+    },
+    "cleanly_separable": true,
+    "best_threshold": 0.3326,
+    "best_threshold_accuracy": 1.0,
+    "per_case": {
+      "acc-01": 0.4589,
+      "acc-02": 0.4266,
+      "acc-03": 0.534,
+      "acc-04": 0.3085,
+      "acc-05": 0.4742,
+      "acc-06": 0.6264,
+      "acc-07": 0.6469,
+      "acc-08": 0.3464,
+      "acc-09": 0.5736,
+      "pwd-01": 0.4665,
+      "pwd-02": 0.3861,
+      "pwd-03": 0.358,
+      "pwd-04": 0.4359,
+      "pwd-05": 0.481,
+      "mail-01": 0.5106,
+      "mail-02": 0.451,
+      "mail-03": 0.4765,
+      "wh-01": 0.5218,
+      "wh-02": 0.445,
+      "wh-03": 0.395,
+      "sec-01": 0.5256,
+      "sec-02": 0.5066,
+      "sec-03": 0.5451,
+      "vpn-01": 0.4451,
+      "vpn-02": 0.4378,
+      "vpn-03": 0.4713,
+      "vpn-04": 0.3326,
+      "vpn-05": 0.4286,
+      "vpn-06": 0.5581,
+      "vpn-07": 0.3798,
+      "sw-01": 0.3707,
+      "sw-02": 0.3448,
+      "sw-03": 0.3466,
+      "sw-04": 0.3721,
+      "sla-01": 0.6385,
+      "sla-02": 0.3983,
+      "oos-01": 0.1295,
+      "oos-02": 0.1992,
+      "oos-03": 0.2074,
+      "oos-04": 0.2125,
+      "oos-05": 0.2729,
+      "oos-06": 0.2682,
+      "oos-07": 0.2905,
+      "oos-08": 0.2958
+    }
+  }
+}

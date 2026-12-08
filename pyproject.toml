@@ -1,0 +1,34 @@
+[project]
+name = "rag-assignment"
+version = "0.1.0"
+description = "Vectra Logistics IT helpdesk RAG backend"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "alembic>=1.20.1",
+    "langchain>=1.5.2",
+    "langchain-core>=1.9.2",
+    "langchain-openai>=1.8.7",
+    "openai>=3.65.0",
+    "pgvector>=0.5.1",
+    "psycopg[binary]>=3.3.9",
+    "pydantic-settings>=2.16.4",
+    "pyyaml>=6.0.4",
+    "sqlalchemy>=2.1.10",
+    "tiktoken>=0.14.0",
+]
+
+[dependency-groups]
+dev = [
+    "deepeval>=4.3.7",
+    "pytest>=9.2.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+# Third-party pytest plugins pulled in by deepeval are not used by our tests.
+addopts = "-p no:deepeval -p no:langsmith_plugin -p no:asyncio"
+markers = [
+    "integration: needs the PostgreSQL test database (TEST_DATABASE_URL)",
+]

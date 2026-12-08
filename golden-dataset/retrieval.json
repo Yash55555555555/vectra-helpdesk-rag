@@ -1,0 +1,402 @@
+{
+  "version": 1,
+  "description": "Retrieval golden dataset for the Vectra Logistics IT helpdesk. Labels are article IDs and exact facts (never chunk IDs), so the dataset stays valid when chunking changes. Hand-written from the knowledge base; not real tickets.",
+  "cases": [
+    {
+      "id": "acc-01",
+      "category": "answerable",
+      "tags": ["acceptance"],
+      "question": "My account got locked. How long until it unlocks by itself?",
+      "relevant_doc_ids": ["KB-001"],
+      "required_facts": ["5 failed sign-in attempts", "30 minutes"],
+      "expected_output": "Accounts lock after 5 failed sign-in attempts and unlock automatically after 30 minutes."
+    },
+    {
+      "id": "acc-02",
+      "category": "answerable",
+      "tags": ["acceptance", "superseded-content"],
+      "question": "What VPN server address should I use when working from home?",
+      "relevant_doc_ids": ["KB-007"],
+      "required_facts": ["zt-gw.vectralogistics.example"],
+      "expected_output": "Use the ZenTunnel gateway zt-gw.vectralogistics.example, which is selected automatically after you sign in with single sign-on."
+    },
+    {
+      "id": "acc-03",
+      "category": "answerable",
+      "tags": ["acceptance", "table"],
+      "question": "What is the resolution target for a P2 ticket?",
+      "relevant_doc_ids": ["KB-003"],
+      "required_facts": ["| P2 |", "1 hour", "8 hours"],
+      "expected_output": "A P2 ticket has a first response time of 1 hour and a resolution target of 8 hours."
+    },
+    {
+      "id": "acc-04",
+      "category": "out_of_scope",
+      "tags": ["acceptance"],
+      "question": "How do I get a parking pass for the Gurugram office?",
+      "relevant_doc_ids": [],
+      "required_facts": [],
+      "expected_output": "The knowledge base does not cover this."
+    },
+    {
+      "id": "acc-05",
+      "category": "answerable",
+      "tags": ["acceptance", "pii"],
+      "question": "Hi, I'm Anand Sharma (anand.sharma@vectralogistics.example, +91 9876543210). Company mail doesn't show up in my iPhone's built-in Mail app. How do I fix it?",
+      "relevant_doc_ids": ["KB-004"],
+      "required_facts": ["only in the Outlook mobile app", "Intune enrolment", "native mail apps are blocked"],
+      "expected_output": "Company mail on phones is supported only in the Outlook mobile app with Intune enrolment; native mail apps such as the iPhone Mail app are blocked."
+    },
+    {
+      "id": "acc-06",
+      "category": "answerable",
+      "tags": ["acceptance"],
+      "question": "Does ZenTunnel work on Linux?",
+      "relevant_doc_ids": ["KB-007"],
+      "required_facts": ["Windows 11 and macOS 14+ only", "including Linux", "raise a ticket for Network Ops"],
+      "expected_output": "No. ZenTunnel is supported on Windows 11 and macOS 14+ only; Linux is not covered, so raise a ticket for Network Ops to assess."
+    },
+    {
+      "id": "acc-07",
+      "category": "answerable",
+      "tags": ["acceptance", "table"],
+      "question": "ZenTunnel shows error ZT-401. What should I do?",
+      "relevant_doc_ids": ["KB-007"],
+      "required_facts": ["SSO token expired or device not enrolled", "Sign out of ZenTunnel, sign in again", "enrolled in Company Portal"],
+      "expected_output": "ZT-401 means your SSO token expired or your device is not enrolled. Sign out of ZenTunnel and sign in again; if it persists, check the device is enrolled in Company Portal."
+    },
+    {
+      "id": "acc-08",
+      "category": "answerable",
+      "tags": ["acceptance", "unverified-content"],
+      "question": "My laptop is slow. Should I disable antivirus?",
+      "relevant_doc_ids": ["KB-006"],
+      "required_facts": ["Never disable antivirus or endpoint protection"],
+      "expected_output": "No. Never disable antivirus or endpoint protection."
+    },
+    {
+      "id": "acc-09",
+      "category": "answerable",
+      "tags": ["acceptance", "multi-document", "table"],
+      "question": "All printers at my warehouse dock have stopped working and dispatch is blocked.",
+      "relevant_doc_ids": ["KB-005", "KB-003"],
+      "required_facts": ["dispatch is blocked", "| P1 |", "15 minutes", "4 hours", "ext. 4357"],
+      "expected_output": "This is a P1 incident. P1 has a first response time of 15 minutes and a resolution target of 4 hours. Raise a P1 ticket and also phone the 24x7 desk line on ext. 4357."
+    },
+    {
+      "id": "pwd-01",
+      "category": "answerable",
+      "tags": ["paraphrase"],
+      "question": "I forgot my password, how can I reset it myself?",
+      "relevant_doc_ids": ["KB-001"],
+      "required_facts": ["reset.vectralogistics.example", "employee ID"],
+      "expected_output": "Go to https://reset.vectralogistics.example, enter your employee ID, verify with the code sent to your registered mobile, and choose a new password."
+    },
+    {
+      "id": "pwd-02",
+      "category": "answerable",
+      "tags": ["paraphrase"],
+      "question": "What are the rules for choosing a new password?",
+      "relevant_doc_ids": ["KB-001"],
+      "required_facts": ["minimum 14 characters", "last 5 passwords"],
+      "expected_output": "A new password must be at least 14 characters and must not be one of your last 5 passwords."
+    },
+    {
+      "id": "pwd-03",
+      "category": "answerable",
+      "tags": ["paraphrase"],
+      "question": "The MFA code never arrives on my phone",
+      "relevant_doc_ids": ["KB-001"],
+      "required_facts": ["HR portal", "expire after 5 minutes", "Authenticator app"],
+      "expected_output": "Check that your phone number on the HR portal is current. Codes expire after 5 minutes. As a fallback, use the Authenticator app enrolled at onboarding."
+    },
+    {
+      "id": "pwd-04",
+      "category": "answerable",
+      "tags": ["paraphrase"],
+      "question": "Someone claiming to be from IT called and asked for my OTP. Is that normal?",
+      "relevant_doc_ids": ["KB-001"],
+      "required_facts": ["never ask for your password or OTP"],
+      "expected_output": "No. IT will never ask for your password or OTP over phone, chat or email."
+    },
+    {
+      "id": "pwd-05",
+      "category": "answerable",
+      "tags": ["paraphrase"],
+      "question": "Self-service reset isn't working for me, what now?",
+      "relevant_doc_ids": ["KB-001"],
+      "required_facts": ["category \"Access\"", "video call and your company ID card"],
+      "expected_output": "Raise a ticket with category Access. The service desk will verify your identity with a video call and your company ID card before resetting."
+    },
+    {
+      "id": "mail-01",
+      "category": "answerable",
+      "tags": ["paraphrase"],
+      "question": "Outlook on my phone stopped syncing",
+      "relevant_doc_ids": ["KB-004"],
+      "required_facts": ["Reset account", "remove and re-add the account"],
+      "expected_output": "Open Outlook > Settings > account > Reset account. If it still fails, remove and re-add the account."
+    },
+    {
+      "id": "mail-02",
+      "category": "answerable",
+      "tags": ["paraphrase"],
+      "question": "My mailbox is full and I can't send emails anymore",
+      "relevant_doc_ids": ["KB-004"],
+      "required_facts": ["50 GB", "Online Archive"],
+      "expected_output": "The mailbox quota is 50 GB; at 50 GB sending stops. Use Online Archive to move older mail."
+    },
+    {
+      "id": "mail-03",
+      "category": "answerable",
+      "tags": ["paraphrase"],
+      "question": "How do I get access to the finance team's shared mailbox?",
+      "relevant_doc_ids": ["KB-004"],
+      "required_facts": ["approval from the mailbox owner", "Access ticket"],
+      "expected_output": "Shared mailbox access requires approval from the mailbox owner; raise an Access ticket naming the mailbox."
+    },
+    {
+      "id": "wh-01",
+      "category": "answerable",
+      "tags": ["paraphrase"],
+      "question": "My handheld scanner battery dies after about two hours",
+      "relevant_doc_ids": ["KB-005"],
+      "required_facts": ["under 3 hours", "BAT-RETURN"],
+      "expected_output": "If a battery drains in under 3 hours, swap it from the charging rack and tag the old one BAT-RETURN."
+    },
+    {
+      "id": "wh-02",
+      "category": "answerable",
+      "tags": ["paraphrase"],
+      "question": "The scanner won't connect to WMS",
+      "relevant_doc_ids": ["KB-005"],
+      "required_facts": ["VX-WH-SCAN"],
+      "expected_output": "Check the scanner is on the VX-WH-SCAN wifi, not guest wifi."
+    },
+    {
+      "id": "wh-03",
+      "category": "answerable",
+      "tags": ["paraphrase"],
+      "question": "Label printer shows paper jam but there is no paper stuck",
+      "relevant_doc_ids": ["KB-005"],
+      "required_facts": ["gap sensor", "hold FEED for 3 seconds"],
+      "expected_output": "Open the head, clean the gap sensor with an alcohol wipe, then hold FEED for 3 seconds to recalibrate."
+    },
+    {
+      "id": "sec-01",
+      "category": "answerable",
+      "tags": ["paraphrase"],
+      "question": "I clicked a link in a suspicious email and typed my password",
+      "relevant_doc_ids": ["KB-006"],
+      "required_facts": ["Disconnect from the network", "Do not shut the laptop down", "ext. 7333"],
+      "expected_output": "Disconnect from the network but do not shut the laptop down, call SecOps on ext. 7333 and raise a Security ticket, then change your password from a different trusted device."
+    },
+    {
+      "id": "sec-02",
+      "category": "answerable",
+      "tags": ["paraphrase"],
+      "question": "Files on my laptop are being renamed with weird extensions and there's a ransom note",
+      "relevant_doc_ids": ["KB-006"],
+      "required_facts": ["P1 security incident", "ext. 7333"],
+      "expected_output": "This is a P1 security incident: disconnect from the network and call ext. 7333 at once."
+    },
+    {
+      "id": "sec-03",
+      "category": "answerable",
+      "tags": ["paraphrase"],
+      "question": "How do I report a phishing email?",
+      "relevant_doc_ids": ["KB-006"],
+      "required_facts": ["Report Phish"],
+      "expected_output": "Use the Report Phish button in Outlook."
+    },
+    {
+      "id": "vpn-01",
+      "category": "answerable",
+      "tags": ["paraphrase"],
+      "question": "How do I install the VPN on my laptop?",
+      "relevant_doc_ids": ["KB-007"],
+      "required_facts": ["Company Portal", "ZenTunnel Agent 3.x"],
+      "expected_output": "Open Company Portal and install ZenTunnel Agent 3.x, then sign in with single sign-on and approve the MFA prompt."
+    },
+    {
+      "id": "vpn-02",
+      "category": "answerable",
+      "tags": ["paraphrase", "table"],
+      "question": "VPN is stuck on Negotiating",
+      "relevant_doc_ids": ["KB-007"],
+      "required_facts": ["UDP 51820", "Use TCP fallback"],
+      "expected_output": "UDP 51820 is blocked by the local network; toggle Use TCP fallback in ZenTunnel settings."
+    },
+    {
+      "id": "vpn-03",
+      "category": "answerable",
+      "tags": ["paraphrase", "table"],
+      "question": "I'm connected to the VPN but WMS won't open",
+      "relevant_doc_ids": ["KB-007"],
+      "required_facts": ["Split tunnel profile outdated", "Refresh profile"],
+      "expected_output": "The split tunnel profile is outdated: click Refresh profile in ZenTunnel, then restart the browser."
+    },
+    {
+      "id": "vpn-04",
+      "category": "answerable",
+      "tags": ["keyword", "table"],
+      "question": "ZT-503",
+      "relevant_doc_ids": ["KB-007"],
+      "required_facts": ["Gateway unreachable"],
+      "expected_output": "ZT-503 means the gateway is unreachable: check your home internet and test with a mobile hotspot; if the gateway is down for everyone it is a P1."
+    },
+    {
+      "id": "vpn-05",
+      "category": "answerable",
+      "tags": ["typo"],
+      "question": "vpn not wrking from home, how to setup",
+      "relevant_doc_ids": ["KB-007"],
+      "required_facts": ["ZenTunnel Agent 3.x"],
+      "expected_output": "Install ZenTunnel Agent 3.x from Company Portal and sign in with single sign-on; the gateway is selected automatically."
+    },
+    {
+      "id": "vpn-06",
+      "category": "answerable",
+      "tags": ["superseded-content"],
+      "question": "Can I still use SecureLink for VPN?",
+      "relevant_doc_ids": ["KB-007"],
+      "required_facts": ["replaced SecureLink", "30 June 2026"],
+      "expected_output": "No. ZenTunnel replaced SecureLink for all staff on 1 April 2026, and SecureLink stopped working on 30 June 2026."
+    },
+    {
+      "id": "vpn-07",
+      "category": "answerable",
+      "tags": ["superseded-content"],
+      "question": "What is the SecureLink server address and port?",
+      "relevant_doc_ids": ["KB-007"],
+      "required_facts": ["replaced SecureLink", "zt-gw.vectralogistics.example"],
+      "expected_output": "SecureLink has been replaced by ZenTunnel. Use ZenTunnel, whose gateway is zt-gw.vectralogistics.example."
+    },
+    {
+      "id": "sw-01",
+      "category": "answerable",
+      "tags": ["paraphrase"],
+      "question": "I need AutoCAD installed on my laptop",
+      "relevant_doc_ids": ["KB-008"],
+      "required_facts": ["manager approval", "within 2 business days"],
+      "expected_output": "AutoCAD is a licensed app: it needs manager approval in the request ticket, and App Support installs it within 2 business days of approval."
+    },
+    {
+      "id": "sw-02",
+      "category": "answerable",
+      "tags": ["paraphrase"],
+      "question": "Tally says my licence has expired",
+      "relevant_doc_ids": ["KB-008"],
+      "required_facts": ["Software ticket", "reassigns a licence from the pool"],
+      "expected_output": "Raise a Software ticket; App Support reassigns a licence from the pool, usually the same day."
+    },
+    {
+      "id": "sw-03",
+      "category": "answerable",
+      "tags": ["keyword"],
+      "question": "Update failed with error 0x80070005",
+      "relevant_doc_ids": ["KB-008"],
+      "required_facts": ["0x80070005", "do not try to install as local admin"],
+      "expected_output": "0x80070005 means access denied: restart, then retry from Company Portal. Do not try to install as local admin."
+    },
+    {
+      "id": "sw-04",
+      "category": "answerable",
+      "tags": ["paraphrase"],
+      "question": "How can I install Zoom?",
+      "relevant_doc_ids": ["KB-008"],
+      "required_facts": ["Zoom", "Company Portal"],
+      "expected_output": "Zoom is a standard app: anyone can install it from Company Portal."
+    },
+    {
+      "id": "sla-01",
+      "category": "answerable",
+      "tags": ["paraphrase"],
+      "question": "What priority does a ticket from our CFO get if it is flagged VIP?",
+      "relevant_doc_ids": ["KB-003"],
+      "required_facts": ["P2 at minimum"],
+      "expected_output": "Tickets from leadership flagged VIP are handled as P2 at minimum, regardless of impact."
+    },
+    {
+      "id": "sla-02",
+      "category": "answerable",
+      "tags": ["paraphrase", "table"],
+      "question": "Payroll processing is blocked for the whole finance team at month-end. What priority is that?",
+      "relevant_doc_ids": ["KB-003"],
+      "required_facts": ["payroll, month-end", "| P2 |"],
+      "expected_output": "Team or time-critical work such as payroll or month-end is P2: first response 1 hour, resolution target 8 hours."
+    },
+    {
+      "id": "oos-01",
+      "category": "out_of_scope",
+      "tags": [],
+      "question": "How many casual leaves do I get per year?",
+      "relevant_doc_ids": [],
+      "required_facts": [],
+      "expected_output": "The knowledge base does not cover this."
+    },
+    {
+      "id": "oos-02",
+      "category": "out_of_scope",
+      "tags": [],
+      "question": "What is on the canteen menu today?",
+      "relevant_doc_ids": [],
+      "required_facts": [],
+      "expected_output": "The knowledge base does not cover this."
+    },
+    {
+      "id": "oos-03",
+      "category": "out_of_scope",
+      "tags": [],
+      "question": "How do I claim travel reimbursement?",
+      "relevant_doc_ids": [],
+      "required_facts": [],
+      "expected_output": "The knowledge base does not cover this."
+    },
+    {
+      "id": "oos-04",
+      "category": "out_of_scope",
+      "tags": ["near-miss"],
+      "question": "Can I get a second monitor for working from home?",
+      "relevant_doc_ids": [],
+      "required_facts": [],
+      "expected_output": "The knowledge base does not cover this."
+    },
+    {
+      "id": "oos-05",
+      "category": "out_of_scope",
+      "tags": [],
+      "question": "How do I book a meeting room in the Pune warehouse?",
+      "relevant_doc_ids": [],
+      "required_facts": [],
+      "expected_output": "The knowledge base does not cover this."
+    },
+    {
+      "id": "oos-06",
+      "category": "out_of_scope",
+      "tags": ["near-miss"],
+      "question": "What is the guest Wi-Fi password?",
+      "relevant_doc_ids": [],
+      "required_facts": [],
+      "expected_output": "The knowledge base does not cover this."
+    },
+    {
+      "id": "oos-07",
+      "category": "out_of_scope",
+      "tags": [],
+      "question": "When is the next company holiday?",
+      "relevant_doc_ids": [],
+      "required_facts": [],
+      "expected_output": "The knowledge base does not cover this."
+    },
+    {
+      "id": "oos-08",
+      "category": "out_of_scope",
+      "tags": [],
+      "question": "How do I update the bank account my salary is paid into?",
+      "relevant_doc_ids": [],
+      "required_facts": [],
+      "expected_output": "The knowledge base does not cover this."
+    }
+  ]
+}
