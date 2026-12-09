@@ -414,7 +414,7 @@ uv run uvicorn app.api.main:create_app --factory --port 8000   # the HTTP API (n
 
 ```bash
 python -m venv .venv
-source .venv/bin/activate          # Windows: .venv\Scriptsctivate
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -r requirements-dev.txt   # app + tests + evaluations + UI (requirements.txt: app and API only)
 alembic upgrade head
 python -m scripts.ingest_documents
