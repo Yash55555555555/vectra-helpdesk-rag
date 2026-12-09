@@ -4,38 +4,52 @@ They verify the grounding rules, prompt construction and masking, not answer qua
 Answer quality is measured in the generator evaluation (Phase 4).
 """
 
+import json
 from datetime import date
+from collections.abc import Iterator
 from typing import Any
 
 import pytest
 from langchain_core.documents import Document
-from langchain_core.messages import AIMessage, BaseMessage
+from langchain_core.messages import AIMessageChunk, BaseMessage
 from langchain_core.runnables import RunnableLambda
 from langchain_google_genai import ChatGoogleGenerativeAI, GoogleGenerativeAIEmbeddings
 from langchain_openai import ChatOpenAI, OpenAIEmbeddings
 
 from app.core.config import Settings
 from app.core.llm import MissingConfigurationError, build_chat_model, build_embeddings
-from app.generation.generator import ABSTAIN_MESSAGE, AnswerGenerator, ModelAnswer, RagAnswer
+from app.generation.generator import (
+    ABSTAIN_MESSAGE,
+    AnswerDelta,
+    AnswerDone,
+    AnswerGenerator,
+    ModelAnswer,
+    RagAnswer,
+)
 from app.generation.guardrails import REFUSAL_MESSAGE, contains_abuse
 
 
 class FakeChatModel:
-    """Returns a fixed structured result and records the messages it was sent."""
+    """Streams the reply as JSON text in small chunks (like a real provider) and records the
+    messages it was sent. Like LangChain's structured output, it is (model | parser)."""
 
-    def __init__(self, reply: ModelAnswer | None) -> None:
+    def __init__(self, reply: ModelAnswer | None, *, raw_text: str | None = None, chunk_size: int = 7) -> None:
         self.reply = reply
+        self.raw_text = raw_text  # overrides the JSON (e.g. another field order)
+        self.chunk_size = chunk_size
         self.calls: list[list[BaseMessage]] = []
         self.structured_kwargs: dict[str, Any] = {}
 
-    def with_structured_output(self, schema: type, **kwargs: Any) -> RunnableLambda:
+    def with_structured_output(self, schema: type, **kwargs: Any) -> Any:
         self.structured_kwargs = {"schema": schema, **kwargs}
 
-        def respond(prompt: Any) -> dict[str, Any]:
+        def model(prompt: Any) -> Iterator[AIMessageChunk]:
             self.calls.append(prompt.to_messages())
-            return {"raw": AIMessage(content=""), "parsed": self.reply, "parsing_error": None}
+            text = self.raw_text or (self.reply.model_dump_json() if self.reply else "not json")
+            for i in range(0, len(text), self.chunk_size):
+                yield AIMessageChunk(content=text[i : i + self.chunk_size])
 
-        return RunnableLambda(respond)
+        return RunnableLambda(model) | RunnableLambda(lambda message: schema.model_validate_json(message.text))
 
 
 def _doc(doc_id: str, text: str = "Some article text.", status: str = "current") -> Document:
@@ -57,7 +71,7 @@ def _generate(reply: ModelAnswer | None, documents: list[Document], question: st
 
 def test_uses_json_schema_output() -> None:
     _, model = _generate(None, [])
-    assert model.structured_kwargs == {"schema": ModelAnswer, "method": "json_schema", "include_raw": True}
+    assert model.structured_kwargs == {"schema": ModelAnswer, "method": "json_schema"}
 
 
 def test_contract_has_exactly_answer_citations_abstained() -> None:
@@ -169,3 +183,65 @@ def test_model_factories_use_configured_provider(provider: str, client: type, em
     model = build_chat_model(settings)
     assert isinstance(model, client) and model.model.endswith("some-model")
     assert isinstance(build_embeddings(settings), embeddings)
+
+
+# ---------------------------------------------------------------- streaming
+
+
+def _stream(reply: ModelAnswer | None, documents: list[Document], question: str = "How do I reset?", **fake: Any):
+    model = FakeChatModel(reply, **fake)
+    events = list(AnswerGenerator(model).stream(question, documents, today=date(2026, 12, 8)))  # type: ignore[arg-type]
+    deltas = [e.text for e in events if isinstance(e, AnswerDelta)]
+    [done] = [e for e in events if isinstance(e, AnswerDone)]
+    assert events[-1] is done  # the validated answer always comes last
+    return deltas, done, model
+
+
+def test_grounded_answer_streams_in_pieces_that_add_up_to_the_final_answer() -> None:
+    text = "Accounts unlock on their own after 30 minutes. You can also reset at the portal."
+    deltas, done, _ = _stream(_reply(text, ["KB-001"], False), [_doc("KB-001")])
+    assert len(deltas) > 3 and "".join(deltas) == text
+    assert done == AnswerDone(RagAnswer(answer=text, citations=["KB-001"], abstained=False))
+
+
+@pytest.mark.parametrize(
+    ("reply", "expected"),
+    [
+        (_reply("Partial guess about this.", ["KB-001"], True), ABSTAIN_MESSAGE),  # model abstained
+        (_reply("Here is a joke about them.", ["KB-001"], False, inappropriate=True), REFUSAL_MESSAGE),
+        (_reply("Made up answer text here.", ["KB-999"], False), ABSTAIN_MESSAGE),  # ungrounded citation
+        (None, ABSTAIN_MESSAGE),  # unparsable output
+    ],
+)
+def test_refusals_and_abstentions_never_stream_model_text(reply: ModelAnswer | None, expected: str) -> None:
+    deltas, done, _ = _stream(reply, [_doc("KB-001")])
+    assert deltas == [] and done.answer.answer == expected and not done.replaces_stream
+
+
+def test_stream_stops_before_abusive_language_and_replaces_the_shown_text() -> None:
+    text = "Restart the printer now because your stupid colleague unplugged it earlier today."
+    deltas, done, _ = _stream(_reply(text, ["KB-005"], False), [_doc("KB-005")], chunk_size=3)
+    shown = "".join(deltas)
+    assert shown and "stupid" not in shown.lower()
+    assert done.answer == REFUSAL and done.replaces_stream
+
+
+def test_other_field_order_falls_back_to_no_streaming() -> None:
+    reply = _reply("Unlocks after 30 minutes.", ["KB-001"], False)
+    answer_first = json.dumps({"answer": reply.answer, "citations": reply.citations,
+                               "abstained": False, "inappropriate_request": False})
+    deltas, done, _ = _stream(reply, [_doc("KB-001")], raw_text=answer_first)
+    assert deltas == [] and done.answer.answer == "Unlocks after 30 minutes."
+
+
+def test_stream_without_documents_makes_no_model_call() -> None:
+    deltas, done, model = _stream(None, [], "You worthless bot")
+    assert deltas == [] and done.answer == REFUSAL and model.calls == []
+
+
+def test_real_providers_build_structured_output_as_model_then_parser() -> None:
+    """The streaming path relies on LangChain building structured output as (model | parser)."""
+    settings = _settings(chat_model="some-model", google_api_key="g-test")
+    for provider in ("openai", "google_genai"):
+        model = build_chat_model(settings.model_copy(update={"chat_provider": provider}))
+        AnswerGenerator(model)  # raises TypeError if the shape changes

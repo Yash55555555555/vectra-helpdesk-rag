@@ -73,6 +73,7 @@ def build_chat_model(settings: Settings) -> BaseChatModel:
     return ChatOpenAI(
         model=settings.chat_model,
         reasoning_effort=settings.chat_reasoning_effort,  # None -> not sent
+        stream_usage=True,  # token usage is reported when streaming too
         api_key=_require_api_key(settings),
         timeout=settings.llm_timeout_seconds,
         max_retries=settings.llm_max_retries,

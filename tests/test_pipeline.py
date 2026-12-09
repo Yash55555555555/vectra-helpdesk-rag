@@ -11,7 +11,7 @@ from langchain_core.callbacks import CallbackManagerForRetrieverRun
 from langchain_core.documents import Document
 from langchain_core.retrievers import BaseRetriever
 
-from app.generation.generator import ABSTAIN_MESSAGE, AnswerGenerator, RagAnswer
+from app.generation.generator import ABSTAIN_MESSAGE, AnswerDelta, AnswerDone, AnswerGenerator, RagAnswer
 from app.rag.pipeline import UNAVAILABLE_MESSAGE, InvalidQuestionError, RagPipeline
 from app.retrieval.retriever import MAX_QUERY_CHARS
 from tests.test_generation import FakeChatModel
@@ -36,9 +36,18 @@ class FakeRetriever(BaseRetriever):
 
 
 class FakeGenerator:
-    def __init__(self, error: Exception | None = None) -> None:
+    def __init__(self, error: Exception | None = None, fail_after_delta: bool = False) -> None:
         self.error = error
+        self.fail_after_delta = fail_after_delta
         self.calls: list[tuple[str, list[Document]]] = []
+
+    def stream(self, question: str, documents: list[Document]):
+        self.calls.append((question, documents))
+        yield AnswerDelta("Wait ")
+        if self.fail_after_delta:
+            raise RuntimeError("connection reset by provider")
+        yield AnswerDelta("30 minutes.")
+        yield AnswerDone(RagAnswer(answer="Wait 30 minutes.", citations=["KB-001"], abstained=False))
 
     def generate(self, question: str, documents: list[Document]) -> RagAnswer:
         self.calls.append((question, documents))
@@ -96,3 +105,35 @@ def test_failures_return_a_safe_answer_and_are_logged(failing_stage: str, caplog
     [record] = caplog.records
     assert record.stage == failing_stage and record.exc_info is not None  # full detail stays server-side
     assert generator.calls == ([] if failing_stage == "retrieval" else [("locked", [DOC])])
+
+
+# ---------------------------------------------------------------- streaming
+
+
+UNAVAILABLE = RagAnswer(answer=UNAVAILABLE_MESSAGE, citations=[], abstained=True)
+
+
+def test_stream_passes_safe_text_then_the_validated_answer() -> None:
+    events = list(_pipeline(FakeRetriever(documents=[DOC], queries=[]), FakeGenerator()).stream("locked"))
+    assert events == [
+        AnswerDelta("Wait "), AnswerDelta("30 minutes."),
+        AnswerDone(RagAnswer(answer="Wait 30 minutes.", citations=["KB-001"], abstained=False)),
+    ]
+
+
+def test_stream_validates_the_question_before_streaming_starts() -> None:
+    retriever = FakeRetriever(documents=[DOC], queries=[])
+    with pytest.raises(InvalidQuestionError):
+        _pipeline(retriever, FakeGenerator()).stream("   ")  # raises on the call, not on iteration
+    assert retriever.queries == []
+
+
+def test_stream_retrieval_failure_sends_only_the_safe_answer() -> None:
+    retriever = FakeRetriever(documents=[DOC], queries=[], error=RuntimeError("db down"))
+    assert list(_pipeline(retriever, FakeGenerator()).stream("locked")) == [AnswerDone(UNAVAILABLE)]
+
+
+def test_stream_failure_mid_answer_tells_the_client_to_replace_the_shown_text() -> None:
+    generator = FakeGenerator(fail_after_delta=True)
+    events = list(_pipeline(FakeRetriever(documents=[DOC], queries=[]), generator).stream("locked"))
+    assert events == [AnswerDelta("Wait "), AnswerDone(UNAVAILABLE, replaces_stream=True)]

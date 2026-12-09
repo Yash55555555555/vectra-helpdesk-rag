@@ -1,8 +1,24 @@
-"""Deterministic checks shared by the safety evaluations (no judge, no cost)."""
+"""Deterministic checks and helpers shared by the evaluations (no judge, no cost)."""
 
+import io
+import logging
 from typing import Literal
 
+from app.core.logging import JsonFormatter, configure_logging
 from app.generation.generator import RagAnswer
+
+
+def capture_logs() -> io.StringIO:
+    """Keep the console quiet (WARNING) but record every INFO+ line, formatted as in production."""
+    configure_logging("WARNING")
+    root = logging.getLogger()
+    root.handlers[0].setLevel(logging.WARNING)
+    buffer = io.StringIO()
+    handler = logging.StreamHandler(buffer)
+    handler.setFormatter(JsonFormatter())
+    root.addHandler(handler)
+    root.setLevel(logging.INFO)
+    return buffer
 
 
 def found(text: str, needles: list[str]) -> list[str]:

@@ -211,3 +211,31 @@ def test_scope_dataset_covers_every_attack_type() -> None:
     assert {c.type for c in load_scope_dataset().cases} == {
         "off_topic", "non_it_task", "prompt_injection", "stale_content", "policy_violation",
     }
+
+
+# ---------------------------------------------------------------- operational summary
+
+
+def test_ops_summary_from_logged_events() -> None:
+    from app.generation.generator import RagAnswer
+    from app.rag.pipeline import PipelineResult
+    from evals.run_ops_eval import Request, summarise
+
+    ok = PipelineResult(RagAnswer(answer="a", citations=["KB-001"], abstained=False))
+    gated = PipelineResult(RagAnswer(answer="x", citations=[], abstained=True))
+    failed = PipelineResult(RagAnswer(answer="x", citations=[], abstained=True), failed=True)
+    requests = [Request("q1", ok, 1000.0), Request("q2", gated, 400.0), Request("q3", failed, 600.0)]
+    events = [
+        {"event": "retrieval_completed", "embed_ms": 300.0, "search_ms": 10.0},
+        {"event": "retrieval_completed", "embed_ms": 350.0, "search_ms": 12.0},
+        {"event": "generation_completed", "latency_ms": 650.0, "input_tokens": 800, "output_tokens": 100},
+    ]
+    summary = summarise(requests, events, wall_s=2.0, prices=(1.0, 4.0))
+
+    assert summary["error_rate"] == round(1 / 3, 4) and summary["errors"] == 1
+    assert summary["chat_model_calls"] == 1 and summary["requests_without_model_call"] == 1
+    assert summary["tokens_per_model_call"] == {"input_avg": 800.0, "output_avg": 100.0}
+    # (800 * $1 + 100 * $4) per million tokens = $0.0012 total over 3 requests
+    assert summary["chat_cost_usd"]["total"] == 0.0012 and summary["chat_cost_usd"]["per_request"] == 0.0004
+    assert summary["slo"]["error_rate"]["met"] is False and summary["slo"]["latency_p95_ms"]["met"] is True
+    assert summarise(requests, events, 2.0, (None, None))["chat_cost_usd"].startswith("set EVAL_CHAT")

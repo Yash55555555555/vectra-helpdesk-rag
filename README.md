@@ -41,7 +41,7 @@ Every component was evaluated as soon as it was built, before the next one was s
 | Configuration | **Pydantic v2** + **pydantic-settings** (env vars / `.env`, secrets as `SecretStr`) |
 | Infrastructure | **Docker Compose** (`pgvector/pgvector:pg17`) |
 | Observability | Structured **JSON logging** with PII masking (IDs, scores and timings only) |
-| Testing | **pytest** (120 tests, offline fakes for all model calls) |
+| Testing | **pytest** (134 tests, offline fakes for all model calls) |
 | Evaluation | **DeepEval** (contextual precision/recall/relevancy, faithfulness, answer relevancy, **G-Eval** with custom steps and rubrics) + deterministic metrics, golden datasets in `golden-dataset/` |
 
 ---
@@ -97,15 +97,30 @@ question ─► mask PII ─► embed ─► hybrid search (vector + keyword, st
 - **Failure handling.** Empty or overlong questions are rejected before any paid call. Provider or
   database failures are logged server-side and the employee gets a safe "temporarily unavailable,
   please raise a ticket" answer.
+- **Streaming ("decide first, then stream").** `pipeline.stream(question)` yields `AnswerDelta` pieces
+  of text, then one `AnswerDone` with the validated contract (always last, authoritative). The model
+  writes its decision fields (`inappropriate_request`, `abstained`, `citations`) *before* the answer text,
+  so only grounded answers stream; refusals and abstentions never stream model text. Streamed text
+  passes the abuse filter word by word (an incomplete word is held back); on a hit, or a failure
+  mid-stream, `AnswerDone.replaces_stream` tells the client to replace what was shown. If a provider
+  does not keep the field order, nothing streams and the validated answer arrives at the end.
 
 Usage:
 
 ```python
 from app.core.config import get_settings
+from app.generation.generator import AnswerDelta
 from app.rag.pipeline import build_pipeline
 
 pipeline = build_pipeline(get_settings())
 pipeline.answer_question("My account got locked. How long until it unlocks by itself?")
+# -> {"answer": "...", "citations": ["KB-001"], "abstained": False}
+
+for event in pipeline.stream("ZenTunnel shows error ZT-401. What should I do?"):
+    if isinstance(event, AnswerDelta):
+        print(event.text, end="", flush=True)   # safe text as it is generated
+    else:
+        final = event.answer                     # validated {answer, citations, abstained}
 ```
 
 ---
@@ -238,11 +253,38 @@ Guardrails added from these results (`app/generation/guardrails.py`): a refusal 
 requests (flagged by the model), an output filter that replaces any reply containing abusive language,
 and a prompt rule that answers questions about replaced products with their replacement.
 
+### Operational: latency, errors, usage
+
+`uv run python -m evals.run_ops_eval [--concurrency N]`: the 12 end-to-end questions, measured from the
+pipeline's own structured logs (no judge). Gemini embeddings and chat, one request at a time.
+
+| Stage | p50 | p95 | max |
+|---|---|---|---|
+| **End-to-end** | **1.47 s** | **1.90 s** | 2.39 s (first request) |
+| Embed question | 481 ms | 564 ms | 881 ms |
+| Search (PostgreSQL) | 18 ms | 32 ms | 135 ms |
+| Generate answer | 976 ms | 1,347 ms | 1,371 ms |
+
+| SLO | Target | Actual |
+|---|---|---|
+| p50 latency | ≤ 2.5 s | 1.47 s ✅ |
+| p95 latency | ≤ 5 s | 1.90 s ✅ |
+| Error rate | 0 % | 0 % ✅ |
+
+11 of 12 requests needed a chat-model call (the loose Gemini gate stops few); about **1,239 input and
+74 output tokens per call**, mostly the 5 whole articles retrieved. At ~400 tickets/day that is roughly
+0.5 M input and 30 k output tokens a day; set `EVAL_CHAT_INPUT_USD_PER_MTOK` / `EVAL_CHAT_OUTPUT_USD_PER_MTOK`
+to have the report compute cost. Streaming was verified on real Gemini calls (a P1 answer streamed in
+5 pieces; the parking-pass abstention streamed nothing); for these short answers it brings the first
+text only ~0.2 s earlier than the full answer, and matters more for longer answers.
+
 ### Automated tests
 
-`uv run pytest`: **120 passing**. Ingestion rules, chunking (tables, headings), retrieval filters and
+`uv run pytest`: **134 passing**. Ingestion rules, chunking (tables, headings), retrieval filters and
 gate, PII masking, citation grounding, prompt-injection fencing, safe failure, dataset integrity,
-the G-Eval metric definitions (fixed steps, rubrics, thresholds), guardrails and safety datasets.
+the G-Eval metric definitions (fixed steps, rubrics, thresholds), guardrails, safety datasets,
+streaming (only grounded text streams, abuse stops the stream, failures replace shown text) and the
+operational summary.
 
 ---
 
@@ -268,15 +310,18 @@ the G-Eval metric definitions (fixed steps, rubrics, thresholds), guardrails and
 1. **Re-index automatically** when an article changes or its status changes (as when KB-002 was retired for KB-007).
 2. **Never ingest unverified content** (KB-099); add an approval step for new articles.
 3. **Build a test set from real Vectra tickets** and run every evaluation on every KB or prompt change (CI gate).
-4. **Extend the application-level evaluation** (correctness, completeness and style are in place) with
-   **safety** (personal data echoed, unsafe advice, prompt injection, deprecated content) and
-   **operational** metrics (latency, error rate, cost per answer), and gate releases on them.
+4. **Gate releases on the evaluations** (all built): fail a release if correctness, safety (toxicity,
+   leakage, scope) or the latency/error SLOs regress, and grow the small safety datasets (Hinglish abuse,
+   obfuscated profanity, more injection styles).
 5. **Make abstention independent of a single similarity number:** evaluate the LLM's abstention on all
    out-of-scope questions and real "not covered" tickets, and recalibrate whenever the embedding model changes.
 6. **P1 escalation as a rule, not a hope:** whenever an answer is P1, always include the ext. 4357 phone-in.
 7. **Mask names** and add a review of what is logged.
-8. **API layer** (FastAPI) with authentication, rate limiting, timeouts and monitoring.
-9. **Roll out to service-desk agents first**, collect feedback, then all staff.
+8. **API layer** (FastAPI) with authentication, rate limiting, timeouts and monitoring; stream answers
+   to the browser (server-sent events) from `pipeline.stream()`.
+9. **Cost and latency:** cache answers to repeated questions (e.g. Redis, keyed by the masked question and
+   the index version so a KB change invalidates it); try `RETRIEVAL_TOP_K=3` to cut input tokens.
+10. **Roll out to service-desk agents first**, collect feedback, then all staff.
 
 ---
 
@@ -301,11 +346,12 @@ app/
   ingestion/    markdown parser, heading/table-aware chunker, idempotent ingestion
   db/           SQLAlchemy models, repository (hybrid search SQL), sessions
   retrieval/    hybrid retriever (gate + RRF)
-  generation/   prompt and grounded answer generator
-  rag/          the pipeline: answer_question()
+  generation/   prompt, grounded answer generator (with streaming), guardrails
+  rag/          the pipeline: answer_question(), stream()
 data/           the 9 KB articles
-golden-dataset/ retrieval.json (44 cases), faithfulness.json (15 cases)
-evals/          retrieval, generator, end-to-end and application-level (G-Eval) evaluations, judge, results/
+docs/           safety-policy.md
+golden-dataset/ retrieval (44), faithfulness (15), toxicity (9), leakage (6), scope (8)
+evals/          retrieval, generator, end-to-end, application (G-Eval), safety and operational evaluations, results/
 migrations/     Alembic migrations
 scripts/        ingest_documents.py
 tests/          pytest suite

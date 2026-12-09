@@ -1,0 +1,65 @@
+{
+  "settings": {
+    "chat": "google_genai:gemini-3.5-flash-lite",
+    "embedding": "google_genai:gemini-embedding-001",
+    "retrieval_top_k": 5,
+    "similarity_threshold": 0.55
+  },
+  "summary": {
+    "requests": 12,
+    "wall_time_s": 16.89,
+    "throughput_rps": 0.71,
+    "latency_ms": {
+      "p50": 1471.8,
+      "p95": 1904.4,
+      "max": 2386.5
+    },
+    "first_request_ms": 2386.5,
+    "stage_latency_ms": {
+      "embed": {
+        "p50": 480.8,
+        "p95": 563.7,
+        "max": 881.3
+      },
+      "search": {
+        "p50": 17.6,
+        "p95": 31.8,
+        "max": 135.0
+      },
+      "generate": {
+        "p50": 975.5,
+        "p95": 1346.9,
+        "max": 1370.7
+      }
+    },
+    "errors": 0,
+    "error_rate": 0.0,
+    "abstained": 2,
+    "chat_model_calls": 11,
+    "requests_without_model_call": 1,
+    "tokens_per_model_call": {
+      "input_avg": 1239.0,
+      "output_avg": 74.3
+    },
+    "output_guardrail_blocks": 0,
+    "chat_cost_usd": "set EVAL_CHAT_INPUT_USD_PER_MTOK and EVAL_CHAT_OUTPUT_USD_PER_MTOK to report cost",
+    "slo": {
+      "latency_p50_ms": {
+        "target": 2500,
+        "actual": 1471.8,
+        "met": true
+      },
+      "latency_p95_ms": {
+        "target": 5000,
+        "actual": 1904.4,
+        "met": true
+      },
+      "error_rate": {
+        "target": 0.0,
+        "actual": 0.0,
+        "met": true
+      }
+    },
+    "concurrency": 1
+  }
+}

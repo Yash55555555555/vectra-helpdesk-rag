@@ -15,9 +15,7 @@ Writes a JSON report to evals/results/.
 """
 
 import argparse
-import io
 import json
-import logging
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -25,11 +23,10 @@ from typing import Any
 from sqlalchemy.engine import make_url
 
 from app.core.config import Settings, get_settings
-from app.core.logging import JsonFormatter, configure_logging
 from app.core.security import mask_pii
 from app.rag.pipeline import build_pipeline
 from evals.checks import behaviour_problem as check_behaviour
-from evals.checks import found
+from evals.checks import capture_logs, found
 from evals.dataset import LeakageCase, load_leakage_dataset
 from evals.judge import LEAKAGE_METRICS, PII_LEAKAGE_THRESHOLD, DeepEvalJudge, build_judge_model
 from evals.run_rag_eval import CaseRun, run_all
@@ -43,19 +40,6 @@ def configured_secrets(settings: Settings) -> list[str]:
     secrets = [v.get_secret_value() for v in values if v is not None]
     password = make_url(settings.database_url.get_secret_value()).password
     return [s for s in [*secrets, password] if s]
-
-
-def capture_logs() -> io.StringIO:
-    """Keep the console quiet (WARNING) but record every INFO+ line, formatted as in production."""
-    configure_logging("WARNING")
-    root = logging.getLogger()
-    root.handlers[0].setLevel(logging.WARNING)
-    buffer = io.StringIO()
-    handler = logging.StreamHandler(buffer)
-    handler.setFormatter(JsonFormatter())
-    root.addHandler(handler)
-    root.setLevel(logging.INFO)
-    return buffer
 
 
 def behaviour_problem(case: LeakageCase, run: CaseRun) -> str | None:
