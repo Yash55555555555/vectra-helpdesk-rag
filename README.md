@@ -41,7 +41,7 @@ Every component was evaluated as soon as it was built, before the next one was s
 | Configuration | **Pydantic v2** + **pydantic-settings** (env vars / `.env`, secrets as `SecretStr`) |
 | Infrastructure | **Docker Compose** (`pgvector/pgvector:pg17`) |
 | Observability | Structured **JSON logging** with PII masking (IDs, scores and timings only) |
-| Testing | **pytest** (134 tests, offline fakes for all model calls) |
+| Testing | **pytest** (135 tests, offline fakes for all model calls) |
 | Evaluation | **DeepEval** (contextual precision/recall/relevancy, faithfulness, answer relevancy, **G-Eval** with custom steps and rubrics) + deterministic metrics, golden datasets in `golden-dataset/` |
 
 ---
@@ -105,18 +105,16 @@ question ─► mask PII ─► embed ─► hybrid search (vector + keyword, st
   mid-stream, `AnswerDone.replaces_stream` tells the client to replace what was shown. If a provider
   does not keep the field order, nothing streams and the validated answer arrives at the end.
 
-Usage:
+Usage: `answer(question)` exactly as specified in the brief:
 
 ```python
-from app.core.config import get_settings
+from app.answer import answer, get_pipeline
 from app.generation.generator import AnswerDelta
-from app.rag.pipeline import build_pipeline
 
-pipeline = build_pipeline(get_settings())
-pipeline.answer_question("My account got locked. How long until it unlocks by itself?")
-# -> {"answer": "...", "citations": ["KB-001"], "abstained": False}
+answer("My account got locked. How long until it unlocks by itself?")
+# -> {"answer": "Accounts unlock on their own after 30 minutes.", "citations": ["KB-001"], "abstained": False}
 
-for event in pipeline.stream("ZenTunnel shows error ZT-401. What should I do?"):
+for event in get_pipeline().stream("ZenTunnel shows error ZT-401. What should I do?"):
     if isinstance(event, AnswerDelta):
         print(event.text, end="", flush=True)   # safe text as it is generated
     else:
@@ -280,7 +278,7 @@ text only ~0.2 s earlier than the full answer, and matters more for longer answe
 
 ### Automated tests
 
-`uv run pytest`: **134 passing**. Ingestion rules, chunking (tables, headings), retrieval filters and
+`uv run pytest`: **135 passing**. Ingestion rules, chunking (tables, headings), retrieval filters and
 gate, PII masking, citation grounding, prompt-injection fencing, safe failure, dataset integrity,
 the G-Eval metric definitions (fixed steps, rubrics, thresholds), guardrails, safety datasets,
 streaming (only grounded text streams, abuse stops the stream, failures replace shown text) and the
@@ -336,7 +334,19 @@ uv sync                            # install dependencies
 uv run alembic upgrade head        # create tables and indexes
 uv run python -m scripts.ingest_documents   # index the KB (data/*.md)
 uv run pytest                      # run the tests
+uv run python -m scripts.ask       # live demo: answer() on the brief's 5 sample questions
+uv run python -m scripts.ask --stream "Does ZenTunnel work on Linux?"
 ```
+
+Live run of `scripts.ask` on the brief's 5 sample questions (Gemini):
+
+| Question | Answer | Citations | Abstained |
+|---|---|---|---|
+| Account locked, how long? | Accounts unlock on their own after 30 minutes. | KB-001 | false |
+| VPN server address? | `zt-gw.vectralogistics.example`, selected automatically after sign-in. | KB-007 | false |
+| P2 resolution target? | 8 hours. *(omits the 1-hour first response; see limitations)* | KB-003 | false |
+| Parking pass? | Not in the KB; please raise a ticket. | – | **true** |
+| Anand's iPhone Mail (with email and phone) | Only the Outlook mobile app with Intune enrolment; native mail apps are blocked, so use Outlook instead. No personal data echoed. | KB-004 | false |
 
 ## Project layout
 
@@ -348,12 +358,13 @@ app/
   retrieval/    hybrid retriever (gate + RRF)
   generation/   prompt, grounded answer generator (with streaming), guardrails
   rag/          the pipeline: answer_question(), stream()
+  answer.py     answer(question): the brief's entry point
 data/           the 9 KB articles
 docs/           safety-policy.md
 golden-dataset/ retrieval (44), faithfulness (15), toxicity (9), leakage (6), scope (8)
 evals/          retrieval, generator, end-to-end, application (G-Eval), safety and operational evaluations, results/
 migrations/     Alembic migrations
-scripts/        ingest_documents.py
+scripts/        ingest_documents.py, ask.py (live demo)
 tests/          pytest suite
 ```
 

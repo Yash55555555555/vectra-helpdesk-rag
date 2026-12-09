@@ -137,3 +137,16 @@ def test_stream_failure_mid_answer_tells_the_client_to_replace_the_shown_text() 
     generator = FakeGenerator(fail_after_delta=True)
     events = list(_pipeline(FakeRetriever(documents=[DOC], queries=[]), generator).stream("locked"))
     assert events == [AnswerDelta("Wait "), AnswerDone(UNAVAILABLE, replaces_stream=True)]
+
+
+# ---------------------------------------------------------------- answer(question): the brief's entry point
+
+
+def test_answer_is_the_briefs_function_and_returns_the_contract(monkeypatch) -> None:
+    import app.answer
+
+    pipeline = _pipeline(FakeRetriever(documents=[DOC], queries=[]), FakeGenerator())
+    monkeypatch.setattr(app.answer, "get_pipeline", lambda: pipeline)
+    assert app.answer.answer("My account is locked") == {
+        "answer": "Wait 30 minutes.", "citations": ["KB-001"], "abstained": False,
+    }
