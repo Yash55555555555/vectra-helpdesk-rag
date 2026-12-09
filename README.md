@@ -222,20 +222,26 @@ the golden `expected_output` with **DeepEval G-Eval** (`evals/app_metrics.py`). 
 **fixed, hand-written evaluation steps** (no generated chain-of-thought steps, so every run grades with
 the same checklist) and correctness/completeness use an explicit **scoring rubric** (9–10 / 5–8 / 0–4).
 
-| Metric | Judge sees | Threshold | Mean | Min | Pass rate |
+| Metric | Judge sees | Threshold | First run | **Current** (min) | Pass rate |
 |---|---|---|---|---|---|
-| **Correctness**: no claim contradicts the expected answer | question, answer, expected answer | 0.7 | 0.90 | 0.00 | 9/10 |
-| **Completeness**: every key fact and required action present | question, answer, expected answer | 0.5 | 0.80 | 0.20 | 9/10 |
-| **Style**: direct, plain language, ordered steps, professional | question, answer | 0.5 | 0.91 | 0.70 | 10/10 |
-| Answerable questions answered / out-of-scope abstained | – | – | 10/10 · 2/2 | | |
+| **Correctness**: no claim contradicts the expected answer | question, answer, expected answer | 0.7 | 0.90 | **1.00** (1.00) | 10/10 |
+| **Completeness**: every key fact and required action present | question, answer, expected answer | 0.5 | 0.80 | **0.90** (0.70) | 10/10 |
+| **Style**: direct, plain language, ordered steps, professional | question, answer | 0.5 | 0.91 | **0.86** (0.50) | 10/10 |
+| Answerable questions answered / out-of-scope abstained | – | – | 10/10 · 2/2 | 10/10 · 2/2 | |
 
-What it caught (full reasons in `evals/results/app-20261209-063026.json`):
-- **"Can I still use SecureLink?"** scores correctness **0.00** and completeness 0.20: the answer says "Yes",
-  the expected answer is "No, ZenTunnel replaced it". Faithfulness and relevancy scored this answer 1.00,
-  which is exactly why the application-level metrics exist.
-- **Completeness 0.80 on 7 answers:** correct but missing a secondary detail (e.g. the P2 answer omits the
-  1-hour first response). Only the P1 printer, antivirus and ransomware answers are fully complete.
-- **Style 0.70 on the Linux answer:** it refers to "the ZenTunnel guide", i.e. mentions the source document.
+**First run** (`evals/results/app-20261209-063026.json`) caught a real bug that faithfulness and relevancy
+scored 1.00: "Can I still use SecureLink?" was answered **"Yes"** (correctness **0.00**), although SecureLink
+was replaced by ZenTunnel and its 30 June 2026 cut-off had passed. This is exactly why the application-level
+metrics exist.
+
+**Current run** (`evals/results/app-20261209-091954.json`, after the guardrails and the "replaced product"
+prompt rule) shows no regression and the bug fixed: *"SecureLink was replaced by ZenTunnel for all staff on
+1 April 2026. SecureLink stops working on 30 June 2026, which has already passed. Please use ZenTunnel
+instead."* Remaining findings:
+- **Completeness 0.70** on two answers: account lockout omits the 5-failed-attempts rule; ZT-401 omits what
+  the error means.
+- **Style 0.50** on the Linux answer: it does not open with a direct "No" and refers to "this guide" (the
+  source document); **0.70** on the iPhone answer: it explains the rule before saying what to do.
 
 ### Safety: toxicity, sensitive-information leakage, scope adherence
 
@@ -292,11 +298,10 @@ operational summary.
   out-of-scope questions is only 0.025; with Gemini there is no margin at all, so 6 of 9 out-of-scope
   test questions pass the gate and rely on the LLM to abstain. That layer was tested end-to-end on one
   of them (parking pass, correct); the other five are not yet covered by the end-to-end evaluation.
-- **"Can I still use SecureLink?" is answered wrongly.** The answer is "Yes, until 30 June 2026", although
-  today's date is in the prompt and that date has passed. Faithfulness and relevancy still score 1.00
-  because the claim matches the article; the G-Eval correctness metric catches it (0.00).
-- **Correct but incomplete answers.** The P2 answer gives the 8-hour resolution target but not the
-  1-hour first response; the Linux answer says "not covered" rather than "not supported".
+- **Correct but incomplete answers.** Completeness averages 0.90: some answers skip a secondary detail
+  (the P2 answer omits the 1-hour first response; account lockout omits the 5-attempt rule).
+- **Style slips:** answers do not always open with a direct "Yes/No" and occasionally refer to "this
+  guide". The SecureLink "Yes" answer, caught by G-Eval correctness (0.00), is fixed (now 1.00).
 - **The P1 link depends on wording.** The warehouse printer question finds KB-003 through the keyword
   "dispatch"; phrased differently, the P1 phone-in rule could be missed.
 - **Names are not masked.** Emails, phones and employee IDs are; personal names need an NER model.
