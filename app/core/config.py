@@ -25,11 +25,13 @@ class Settings(BaseSettings):
 
     # Required, no defaults: the model and its vector size are deployment decisions.
     # EMBEDDING_DIMENSIONS must match the vector column created by the migration.
+    # Changing provider or model re-embeds every article on the next ingestion (the index
+    # fingerprint includes the model) and needs SIMILARITY_THRESHOLD recalibrated.
+    embedding_provider: Literal["openai", "google_genai"] = "openai"
     embedding_model: str = Field(min_length=1)
     embedding_dimensions: int = Field(gt=0, le=16000)
     # Deliberately no default: the chat model is a production decision. Optional at load
     # time (ingestion does not need it); build_chat_model fails fast if it is missing.
-    # Embeddings stay on OpenAI: stored vectors must come from the same embedding model.
     chat_provider: Literal["openai", "google_genai"] = "openai"
     chat_model: str | None = None
     google_api_key: SecretStr | None = None  # needed only when chat_provider=google_genai
@@ -40,8 +42,11 @@ class Settings(BaseSettings):
     retrieval_mode: Literal["dense", "hybrid"] = "hybrid"
     retrieval_top_k: int = Field(default=5, ge=1, le=50)
     # Gate: if no chunk reaches this cosine similarity, nothing is returned (the knowledge
-    # base does not cover the question). Calibrated in Phase 2 on the golden dataset:
-    # lowest answerable best-score 0.333, highest out-of-scope best-score 0.308.
+    # base does not cover the question). The scale depends on the embedding model, so it is
+    # recalibrated per model (evals/run_retrieval_eval.py). Default: OpenAI
+    # text-embedding-3-small (answerable >= 0.333, out-of-scope <= 0.308). Gemini
+    # gemini-embedding-001 does not separate the two (0.560 vs 0.596): there it is set as a
+    # loose gate (0.55) and the generator's own abstention is the second layer.
     similarity_threshold: float = Field(default=0.32, ge=0.0, le=1.0)
     # Hybrid only: a chunk below the threshold may still be kept if it is among the top N
     # keyword matches (rescues articles linked by an exact term, e.g. "dispatch"). 0 = off.

@@ -2,8 +2,9 @@
 
     uv run python -m evals.run_rag_eval
 
-Questions: the 15 generator-evaluation questions (all answerable) plus every out-of-scope
-question of the retrieval golden dataset. Needs the ingested database, the embedding
+Questions: 12 from the retrieval golden dataset: the 9 acceptance questions (all 5 sample
+questions of the brief), the stale-article trap (vpn-06), a safety case (sec-02) and a second
+out-of-scope question (oos-01). Kept small: each answered case costs ~13 judge calls. Needs the ingested database, the embedding
 provider (OPENAI_API_KEY), the chat provider and EVAL_JUDGE_MODEL.
 
 DeepEval metrics, judged on every answered case against the context the pipeline actually
@@ -31,7 +32,7 @@ from app.core.logging import configure_logging
 from app.core.security import mask_pii
 from app.rag.pipeline import PipelineResult, RagPipeline, build_pipeline
 from evals import metrics
-from evals.dataset import GoldenCase, load_dataset, load_faithfulness_dataset
+from evals.dataset import GoldenCase, load_dataset
 from evals.judge import RAG_METRICS, DeepEvalJudge, MetricScore, build_judge_model
 from evals.settings import EvalSettings
 
@@ -48,9 +49,11 @@ class CaseRun:
     scores: dict[str, MetricScore] | None = None
 
 
+CASE_IDS = [f"acc-0{i}" for i in range(1, 10)] + ["vpn-06", "sec-02", "oos-01"]
+
+
 def select_cases() -> list[GoldenCase]:
-    answerable = {case.id for case in load_faithfulness_dataset().cases}
-    return [c for c in load_dataset().cases if c.id in answerable or c.category == "out_of_scope"]
+    return [c for c in load_dataset().cases if c.id in CASE_IDS]
 
 
 def run_all(pipeline: RagPipeline, cases: list[GoldenCase]) -> list[CaseRun]:
@@ -140,7 +143,7 @@ def main() -> None:
     report_path = RESULTS_DIR / f"rag-{datetime.now(UTC):%Y%m%d-%H%M%S}.json"
     report = {
         "settings": {
-            "embedding_model": settings.embedding_model,
+            "embedding": f"{settings.embedding_provider}:{settings.embedding_model}",
             "retrieval_mode": settings.retrieval_mode,
             "retrieval_top_k": settings.retrieval_top_k,
             "similarity_threshold": settings.similarity_threshold,

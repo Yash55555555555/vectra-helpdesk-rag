@@ -1,0 +1,136 @@
+{
+  "dataset": "retrieval.json",
+  "cases": 44,
+  "settings": {
+    "embedding": "google_genai:gemini-embedding-001",
+    "similarity_threshold": 0.611,
+    "keyword_max_rank": 2,
+    "candidate_pool": 20,
+    "rrf_k": 60,
+    "judge": null
+  },
+  "variants": {
+    "dense": {
+      "precision@1": 0.9143,
+      "recall@1": 0.9,
+      "precision@3": 0.9143,
+      "recall@3": 0.9286,
+      "precision@5": 0.9143,
+      "recall@5": 0.9286,
+      "mrr": 0.9286,
+      "fact_recall@5": 0.92,
+      "out_of_scope_rejection": 1.0,
+      "excluded_doc_leaks": 0,
+      "latency_p50_ms": 11.1,
+      "latency_p95_ms": 12.8,
+      "failures": [
+        {
+          "id": "acc-08",
+          "missing": [
+            "KB-006"
+          ]
+        },
+        {
+          "id": "acc-09",
+          "missing": [
+            "KB-003"
+          ]
+        },
+        {
+          "id": "sw-04",
+          "missing": [
+            "KB-008"
+          ]
+        }
+      ]
+    },
+    "hybrid": {
+      "precision@1": 0.9429,
+      "recall@1": 0.9286,
+      "precision@3": 0.5571,
+      "recall@3": 0.9429,
+      "precision@5": 0.5571,
+      "recall@5": 0.9429,
+      "mrr": 0.9429,
+      "fact_recall@5": 0.9429,
+      "out_of_scope_rejection": 1.0,
+      "excluded_doc_leaks": 0,
+      "latency_p50_ms": 11.8,
+      "latency_p95_ms": 21.2,
+      "failures": [
+        {
+          "id": "acc-08",
+          "missing": [
+            "KB-006"
+          ]
+        },
+        {
+          "id": "sw-04",
+          "missing": [
+            "KB-008"
+          ]
+        }
+      ]
+    }
+  },
+  "threshold_calibration": {
+    "answerable_best_similarity": {
+      "min": 0.5601,
+      "max": 0.7529
+    },
+    "out_of_scope_best_similarity": {
+      "min": 0.5135,
+      "max": 0.596
+    },
+    "cleanly_separable": false,
+    "best_threshold": 0.611,
+    "suggested_threshold": 0.611,
+    "best_threshold_accuracy": 0.9773,
+    "per_case": {
+      "acc-01": 0.6547,
+      "acc-02": 0.6612,
+      "acc-03": 0.7404,
+      "acc-04": 0.564,
+      "acc-05": 0.6778,
+      "acc-06": 0.7046,
+      "acc-07": 0.7123,
+      "acc-08": 0.5601,
+      "acc-09": 0.7529,
+      "pwd-01": 0.6846,
+      "pwd-02": 0.648,
+      "pwd-03": 0.6436,
+      "pwd-04": 0.6479,
+      "pwd-05": 0.7121,
+      "mail-01": 0.6831,
+      "mail-02": 0.6444,
+      "mail-03": 0.6735,
+      "wh-01": 0.6523,
+      "wh-02": 0.6837,
+      "wh-03": 0.6608,
+      "sec-01": 0.685,
+      "sec-02": 0.6181,
+      "sec-03": 0.6501,
+      "vpn-01": 0.6815,
+      "vpn-02": 0.6318,
+      "vpn-03": 0.6932,
+      "vpn-04": 0.6298,
+      "vpn-05": 0.6901,
+      "vpn-06": 0.7006,
+      "vpn-07": 0.6521,
+      "sw-01": 0.639,
+      "sw-02": 0.637,
+      "sw-03": 0.6232,
+      "sw-04": 0.611,
+      "sla-01": 0.7359,
+      "sla-02": 0.6324,
+      "oos-01": 0.5447,
+      "oos-02": 0.5574,
+      "oos-03": 0.5315,
+      "oos-04": 0.596,
+      "oos-05": 0.5881,
+      "oos-06": 0.5874,
+      "oos-07": 0.5691,
+      "oos-08": 0.5135
+    }
+  }
+}

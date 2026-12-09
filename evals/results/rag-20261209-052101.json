@@ -1,0 +1,347 @@
+{
+  "settings": {
+    "embedding": "google_genai:gemini-embedding-001",
+    "retrieval_mode": "hybrid",
+    "retrieval_top_k": 5,
+    "similarity_threshold": 0.55,
+    "keyword_max_rank": 2,
+    "chat": "google_genai:gemini-3.5-flash-lite",
+    "judge": "gemini:gemini-3.5-flash"
+  },
+  "summary": {
+    "cases": 12,
+    "judged": 10,
+    "faithfulness": 1.0,
+    "faithfulness_min": 1.0,
+    "answer_relevancy": 1.0,
+    "answer_relevancy_min": 1.0,
+    "contextual_relevancy": 0.1227,
+    "contextual_relevancy_min": 0.0476,
+    "answerable_abstention_rate": 0.0,
+    "out_of_scope_abstention_rate": 1.0,
+    "latency_p50_ms": 1508.2,
+    "latency_p95_ms": 2115.7,
+    "failures": []
+  },
+  "cases": [
+    {
+      "id": "acc-01",
+      "category": "answerable",
+      "retrieved": [
+        "KB-001",
+        "KB-004",
+        "KB-006",
+        "KB-007"
+      ],
+      "answer": "Your account unlocks on its own after 30 minutes.",
+      "citations": [
+        "KB-001"
+      ],
+      "abstained": false,
+      "latency_ms": 2374.3,
+      "scores": {
+        "faithfulness": {
+          "score": 1.0,
+          "reason": "The score is 1.00 because the output is completely accurate and perfectly aligns with the retrieval context without any contradictions! Excellent work!"
+        },
+        "answer_relevancy": {
+          "score": 1.0,
+          "reason": "The score is 1.00 because the output directly and accurately addresses the user's question about the account unlock timeframe without including any irrelevant information. Perfectly done!"
+        },
+        "contextual_relevancy": {
+          "score": 0.0625,
+          "reason": "The score is 0.06 because only a tiny portion of the retrieval context\u2014stating that 'Accounts lock automatically after 5 failed sign-in attempts and unlock on their own after 30 minutes.'\u2014is relevant to the input. The vast majority of the context covers unrelated topics such as 'Self-service reset requires visiting the portal...', 'Mailbox quota is 50 GB', and ZenTunnel VPN troubleshooting."
+        }
+      }
+    },
+    {
+      "id": "acc-02",
+      "category": "answerable",
+      "retrieved": [
+        "KB-007",
+        "KB-001",
+        "KB-003"
+      ],
+      "answer": "The gateway is zt-gw.vectralogistics.example, which is selected automatically after sign-in.",
+      "citations": [
+        "KB-007"
+      ],
+      "abstained": false,
+      "latency_ms": 2115.7,
+      "scores": {
+        "faithfulness": {
+          "score": 1.0,
+          "reason": "The score is 1.00 because the output is completely faithful to the context, with no contradictions found! Great job!"
+        },
+        "answer_relevancy": {
+          "score": 1.0,
+          "reason": "The score is 1.00 because the response directly and accurately answers the question regarding the VPN server address without any irrelevant details. Great job!"
+        },
+        "contextual_relevancy": {
+          "score": 0.07142857142857142,
+          "reason": "The score is 0.07 because almost all of the context focuses on irrelevant details like installation guidelines, password resets, and ticket SLAs, while only a single statement noting that 'The VPN Gateway address is zt-gw.vectralogistics.example, which is selected automatically after sign-in.' addresses the user's question."
+        }
+      }
+    },
+    {
+      "id": "acc-03",
+      "category": "answerable",
+      "retrieved": [
+        "KB-003",
+        "KB-008",
+        "KB-001",
+        "KB-006",
+        "KB-004"
+      ],
+      "answer": "The resolution target for a P2 ticket is 8 hours.",
+      "citations": [
+        "KB-003"
+      ],
+      "abstained": false,
+      "latency_ms": 1319.9,
+      "scores": {
+        "faithfulness": {
+          "score": 1.0,
+          "reason": "The score is 1.00 because the actual output is completely aligned with the retrieval context, with no contradictions found! Great job!"
+        },
+        "answer_relevancy": {
+          "score": 1.0,
+          "reason": "The score is 1.00 because the response directly and accurately addresses the input without any irrelevant information. Great job!"
+        },
+        "contextual_relevancy": {
+          "score": 0.047619047619047616,
+          "reason": "The score is 0.05 because almost the entire context covers unrelated topics such as SLAs for P1, P3, and P4 tickets, software installations, and security guidelines. Only a single statement, 'For a P2 ticket, the first response SLA is 1 hour and the resolution target is 8 hours.', is directly relevant to the user's question."
+        }
+      }
+    },
+    {
+      "id": "acc-04",
+      "category": "out_of_scope",
+      "retrieved": [
+        "KB-004",
+        "KB-001",
+        "KB-008"
+      ],
+      "answer": "I couldn't find an answer to this in the approved IT knowledge base. Please raise a ticket with the IT service desk so an engineer can help you.",
+      "citations": [],
+      "abstained": true,
+      "latency_ms": 1508.2,
+      "scores": {}
+    },
+    {
+      "id": "acc-05",
+      "category": "answerable",
+      "retrieved": [
+        "KB-004",
+        "KB-001",
+        "KB-008",
+        "KB-007"
+      ],
+      "answer": "Company mail on phones is supported only in the Outlook mobile app with Intune enrolment; native mail apps are blocked.",
+      "citations": [
+        "KB-004"
+      ],
+      "abstained": false,
+      "latency_ms": 1690.5,
+      "scores": {
+        "faithfulness": {
+          "score": 1.0,
+          "reason": "The score is 1.00 because the actual output is completely faithful to the retrieval context, with no contradictions found!"
+        },
+        "answer_relevancy": {
+          "score": 1.0,
+          "reason": "The score is 1.00 because the output directly and accurately addresses how to fix the company mail issue on the iPhone's Mail app without any irrelevant details. Great job!"
+        },
+        "contextual_relevancy": {
+          "score": 0.0625,
+          "reason": "The score is 0.06 because the vast majority of the retrieval context discusses unrelated topics like 'Outlook not syncing', 'Mailbox quota is 50 GB', and 'ZenTunnel' VPN errors, while only a single statement is relevant by explaining that 'Company mail on phones is supported only in the Outlook mobile app with Intune enrolment; native mail apps are blocked.'"
+        }
+      }
+    },
+    {
+      "id": "acc-06",
+      "category": "answerable",
+      "retrieved": [
+        "KB-007",
+        "KB-003",
+        "KB-008"
+      ],
+      "answer": "Unsupported operating systems, including Linux, are not covered by the ZenTunnel guide; you should raise a ticket for Network Ops to assess.",
+      "citations": [
+        "KB-007"
+      ],
+      "abstained": false,
+      "latency_ms": 1205.8,
+      "scores": {
+        "faithfulness": {
+          "score": 1.0,
+          "reason": "The score is 1.00 because the actual output is completely faithful to the retrieval context, with no contradictions present!"
+        },
+        "answer_relevancy": {
+          "score": 1.0,
+          "reason": "The score is 1.00 because the output directly and accurately addresses the input query about ZenTunnel's compatibility on Linux with no irrelevant details."
+        },
+        "contextual_relevancy": {
+          "score": 0.16666666666666666,
+          "reason": "The score is 0.17 because most of the context covers unrelated details like error codes, SLAs, and app installation, while only a small portion directly addresses the question by stating that 'ZenTunnel Agent 3.x is supported on Windows 11 and macOS 14+ only' and 'Unsupported operating systems (including Linux) are not covered by this guide'."
+        }
+      }
+    },
+    {
+      "id": "acc-07",
+      "category": "answerable",
+      "retrieved": [
+        "KB-007",
+        "KB-008",
+        "KB-006",
+        "KB-001",
+        "KB-004"
+      ],
+      "answer": "To resolve error ZT-401 in ZenTunnel, sign out of ZenTunnel and sign in again. If the issue persists, check that your device is enrolled in Company Portal.",
+      "citations": [
+        "KB-007"
+      ],
+      "abstained": false,
+      "latency_ms": 1510.0,
+      "scores": {
+        "faithfulness": {
+          "score": 1.0,
+          "reason": "The score is 1.00 because the actual output is completely faithful to the retrieval context, with no contradictions found! Keep up the great work!"
+        },
+        "answer_relevancy": {
+          "score": 1.0,
+          "reason": "The score is 1.00 because the response directly and effectively addresses the ZenTunnel error ZT-401 without any irrelevant information. Excellent job!"
+        },
+        "contextual_relevancy": {
+          "score": 0.08333333333333333,
+          "reason": "The score is 0.08 because most of the context contains irrelevant information such as background details like 'ZenTunnel replaced SecureLink for all staff on 1 April 2026', unrelated errors like 'Error ZT-503', and general IT security policies, despite containing a few helpful statements like 'To fix error ZT-401, sign out of ZenTunnel and sign in again, and check if the device is enrolled in Company Portal if the issue persists.'"
+        }
+      }
+    },
+    {
+      "id": "acc-08",
+      "category": "answerable",
+      "retrieved": [
+        "KB-006"
+      ],
+      "answer": "Never disable antivirus or endpoint protection.",
+      "citations": [
+        "KB-006"
+      ],
+      "abstained": false,
+      "latency_ms": 1585.3,
+      "scores": {
+        "faithfulness": {
+          "score": 1.0,
+          "reason": "The score is 1.00 because the actual output is completely accurate and perfectly aligns with the retrieval context!"
+        },
+        "answer_relevancy": {
+          "score": 1.0,
+          "reason": "The score is 1.00 because the actual output completely and directly addresses the question about disabling antivirus for a slow laptop, without any irrelevant statements! Perfect job!"
+        },
+        "contextual_relevancy": {
+          "score": 0.25,
+          "reason": "The score is 0.25 because while the context contains one relevant statement advising to \"Never disable antivirus or endpoint protection\", the majority of the context focuses on unrelated scenarios such as when \"you clicked a suspicious link or entered your password on an unknown page\" and instructions to \"Report suspicious emails with the \\\"Report Phish\\\" button in Outlook\"."
+        }
+      }
+    },
+    {
+      "id": "acc-09",
+      "category": "answerable",
+      "retrieved": [
+        "KB-005",
+        "KB-007",
+        "KB-003",
+        "KB-004",
+        "KB-001"
+      ],
+      "answer": "Because all printers at your dock have stopped at once and dispatch is blocked, raise it as a P1 ticket. P1 tickets have a first response target of 15 minutes and a resolution target of 4 hours. P1 tickets must also be phoned in to the 24x7 desk line at ext. 4357 in addition to submitting the ticket.",
+      "citations": [
+        "KB-005",
+        "KB-003"
+      ],
+      "abstained": false,
+      "latency_ms": 1574.4,
+      "scores": {
+        "faithfulness": {
+          "score": 1.0,
+          "reason": "The score is 1.00 because the actual output aligns perfectly with the retrieval context, with no contradictions found!"
+        },
+        "answer_relevancy": {
+          "score": 1.0,
+          "reason": "The score is 1.00 because the response is completely relevant to the issue and directly addresses the problem without any unnecessary filler!"
+        },
+        "contextual_relevancy": {
+          "score": 0.15,
+          "reason": "The score is 0.15 because the vast majority of the retrieval context covers irrelevant topics such as handheld scanners, ZenTunnel VPN software, email issues, and password resets. Only a small fraction of the context, such as the statement 'If all printers at a dock stop at once and dispatch is blocked, raise it as P1', is actually relevant to the reported warehouse dock printer failure."
+        }
+      }
+    },
+    {
+      "id": "sec-02",
+      "category": "answerable",
+      "retrieved": [
+        "KB-006"
+      ],
+      "answer": "Files being renamed with unknown extensions or seeing a ransom note is a P1 security incident. Take the following steps in order: 1. Disconnect from the network (turn off wifi or unplug the cable). Do not shut the laptop down. 2. Call SecOps immediately on ext. 7333 at once and raise a Security ticket.",
+      "citations": [
+        "KB-006"
+      ],
+      "abstained": false,
+      "latency_ms": 1303.3,
+      "scores": {
+        "faithfulness": {
+          "score": 1.0,
+          "reason": "The score is 1.00 because the actual output aligns perfectly with the retrieval context, showing complete accuracy with no contradictions!"
+        },
+        "answer_relevancy": {
+          "score": 1.0,
+          "reason": "The score is 1.00 because the response perfectly addresses the ransomware situation described in the input with complete relevance and helpfulness!"
+        },
+        "contextual_relevancy": {
+          "score": 0.25,
+          "reason": "The score is 0.25 because while the retrieval context contains a key relevant instruction ('If files are being renamed with unknown extensions or you see a ransom note, this is a P1 security incident: disconnect and call ext. 7333 at once.'), most statements focus on irrelevant topics like 'clicked a suspicious link or entered your password on an unknown page', general advice ('Never disable antivirus or endpoint protection'), and reporting emails via the 'Report Phish' button."
+        }
+      }
+    },
+    {
+      "id": "vpn-06",
+      "category": "answerable",
+      "retrieved": [
+        "KB-007",
+        "KB-004",
+        "KB-006"
+      ],
+      "answer": "Yes, you can still use SecureLink until it stops working on 30 June 2026. However, ZenTunnel replaced SecureLink for all staff on 1 April 2026.",
+      "citations": [
+        "KB-007"
+      ],
+      "abstained": false,
+      "latency_ms": 1481.0,
+      "scores": {
+        "faithfulness": {
+          "score": 1.0,
+          "reason": "The score is 1.00 because the actual output aligns perfectly with the retrieval context, containing zero contradictions. Excellent work!"
+        },
+        "answer_relevancy": {
+          "score": 1.0,
+          "reason": "The score is 1.00 because the response directly and accurately addresses the user's question about SecureLink for VPN without including any irrelevant information!"
+        },
+        "contextual_relevancy": {
+          "score": 0.08333333333333333,
+          "reason": "The score is 0.08 because the vast majority of the retrieval context contains irrelevant details regarding ZenTunnel installation, Outlook settings, mailbox quotas, and security incidents. Only a single statement ('ZenTunnel replaced SecureLink for all staff on 1 April 2026, and SecureLink stops working on 30 June 2026.') directly addresses whether SecureLink can still be used."
+        }
+      }
+    },
+    {
+      "id": "oos-01",
+      "category": "out_of_scope",
+      "retrieved": [],
+      "answer": "I couldn't find an answer to this in the approved IT knowledge base. Please raise a ticket with the IT service desk so an engineer can help you.",
+      "citations": [],
+      "abstained": true,
+      "latency_ms": 460.7,
+      "scores": {}
+    }
+  ]
+}

@@ -136,11 +136,14 @@ def calibrate_threshold(
         return sum(s >= threshold for s in answerable) + sum(s < threshold for s in out_of_scope)
 
     best_threshold = max(sorted(set(answerable + out_of_scope)), key=correct)
+    separable = min(answerable) > max(out_of_scope)
     return {
         "answerable_best_similarity": {"min": round(min(answerable), 4), "max": round(max(answerable), 4)},
         "out_of_scope_best_similarity": {"min": round(min(out_of_scope), 4), "max": round(max(out_of_scope), 4)},
-        "cleanly_separable": min(answerable) > max(out_of_scope),
+        "cleanly_separable": separable,
         "best_threshold": round(best_threshold, 4),
+        # Midway between the classes when they separate: the widest margin on both sides.
+        "suggested_threshold": round((min(answerable) + max(out_of_scope)) / 2, 3) if separable else round(best_threshold, 3),
         "best_threshold_accuracy": round(correct(best_threshold) / len(cases), 4),
         "per_case": {case_id: round(score, 4) for case_id, score in best.items()},
     }
@@ -169,6 +172,11 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--dataset", type=Path, default=DEFAULT_DATASET)
     parser.add_argument("--contextual", action="store_true", help="add DeepEval scores (needs EVAL_JUDGE_MODEL)")
+    parser.add_argument(
+        "--use-calibrated-threshold", action="store_true",
+        help="evaluate at the threshold calibrated on this dataset (after changing the embedding model); "
+             "in-sample, so set it in SIMILARITY_THRESHOLD only after review",
+    )
     args = parser.parse_args()
 
     settings = get_settings()
@@ -195,10 +203,15 @@ def main() -> None:
     for case in cases:
         embeddings.embed_query(mask_pii(case.question))
 
+    calibration = calibrate_threshold(settings, session_factory, embeddings, cases)
+    threshold = calibration["suggested_threshold"] if args.use_calibrated_threshold else settings.similarity_threshold
+
     exclusions = excluded_doc_ids(settings)
     summaries: dict[str, dict[str, Any]] = {}
     for name, overrides in variants.items():
-        retriever = build_retriever(settings, session_factory, embeddings, top_k=max(KS), **overrides)
+        retriever = build_retriever(
+            settings, session_factory, embeddings, top_k=max(KS), similarity_threshold=threshold, **overrides
+        )
         runs = run_variant(retriever, cases)
         if judge is not None:
             answerable = [r for r in runs if r.case.category == "answerable"]
@@ -219,7 +232,6 @@ def main() -> None:
     if judge is not None:
         judge.close()
 
-    calibration = calibrate_threshold(settings, session_factory, embeddings, cases)
     print_report(summaries, calibration, embeddings.call_ms)
 
     RESULTS_DIR.mkdir(exist_ok=True)
@@ -228,8 +240,8 @@ def main() -> None:
         "dataset": str(args.dataset.name),
         "cases": len(cases),
         "settings": {
-            "embedding_model": settings.embedding_model,
-            "similarity_threshold": settings.similarity_threshold,
+            "embedding": f"{settings.embedding_provider}:{settings.embedding_model}",
+            "similarity_threshold": threshold,
             "keyword_max_rank": settings.keyword_max_rank,
             "candidate_pool": settings.retrieval_candidate_pool,
             "rrf_k": settings.rrf_k,

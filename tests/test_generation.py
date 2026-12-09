@@ -11,11 +11,11 @@ import pytest
 from langchain_core.documents import Document
 from langchain_core.messages import AIMessage, BaseMessage
 from langchain_core.runnables import RunnableLambda
-from langchain_google_genai import ChatGoogleGenerativeAI
-from langchain_openai import ChatOpenAI
+from langchain_google_genai import ChatGoogleGenerativeAI, GoogleGenerativeAIEmbeddings
+from langchain_openai import ChatOpenAI, OpenAIEmbeddings
 
 from app.core.config import Settings
-from app.core.llm import MissingConfigurationError, build_chat_model
+from app.core.llm import MissingConfigurationError, build_chat_model, build_embeddings
 from app.generation.generator import ABSTAIN_MESSAGE, AnswerGenerator, RagAnswer
 
 
@@ -121,7 +121,13 @@ def test_build_chat_model_fails_fast_on_missing_configuration() -> None:
         build_chat_model(_settings(chat_provider="google_genai", chat_model="g"))
 
 
-@pytest.mark.parametrize(("provider", "client"), [("openai", ChatOpenAI), ("google_genai", ChatGoogleGenerativeAI)])
-def test_build_chat_model_uses_configured_provider(provider: str, client: type) -> None:
-    model = build_chat_model(_settings(chat_provider=provider, chat_model="some-model", google_api_key="g-test"))
+@pytest.mark.parametrize(
+    ("provider", "client", "embeddings"),
+    [("openai", ChatOpenAI, OpenAIEmbeddings), ("google_genai", ChatGoogleGenerativeAI, GoogleGenerativeAIEmbeddings)],
+)
+def test_model_factories_use_configured_provider(provider: str, client: type, embeddings: type) -> None:
+    settings = _settings(chat_provider=provider, chat_model="some-model", embedding_provider=provider,
+                         embedding_model="emb-model", google_api_key="g-test")
+    model = build_chat_model(settings)
     assert isinstance(model, client) and model.model.endswith("some-model")
+    assert isinstance(build_embeddings(settings), embeddings)

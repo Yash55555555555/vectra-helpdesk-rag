@@ -1,0 +1,281 @@
+# Vectra Logistics – IT Helpdesk Assistant (RAG)
+
+An assistant that answers Vectra staff IT questions **from the approved knowledge base (KB) only**,
+cites the articles it used, and abstains, suggesting a ticket, when the KB does not cover the question.
+
+```python
+answer(question) -> {
+    "answer": str,          # the reply shown to the employee
+    "citations": list[str], # KB doc ids the answer relies on, e.g. ["KB-007"]
+    "abstained": bool,      # True when the KB does not support an answer
+}
+```
+
+Every component was evaluated as soon as it was built, before the next one was started:
+**ingestion → retriever (evaluated) → generator (evaluated) → RAG pipeline (evaluated end-to-end)**.
+
+---
+
+## How the client's three requirements are met
+
+| Requirement | How |
+|---|---|
+| **1. "Answers must come from our KB, and tell us which article."** | The model sees only retrieved KB articles and must return citations. **Code** (not just the prompt) drops any citation that was not retrieved, and an answer with no valid citation becomes an abstention. |
+| **2. "If the KB doesn't cover it, say so and suggest a ticket. Don't make things up."** | Two layers: a similarity gate returns nothing for clearly unrelated questions (abstain **without calling the LLM**); otherwise the LLM must set `abstained: true` when the retrieved articles do not answer. Either way the employee gets a fixed "raise a ticket" message. |
+| **3. "It has to be safe."** | Deprecated (KB-002) and unverified (KB-099) articles are never indexed, and filtered again at query time. Emails, phone numbers and employee IDs are masked before any LLM call or log. Article text is fenced as data, never instructions (KB-099 contains a prompt-injection line). Errors return a safe message and never expose internals. |
+
+---
+
+## Tech stack
+
+| Area | Technology |
+|---|---|
+| Language | Python 3.13, managed with **uv** |
+| LLM framework | **LangChain** (retriever, prompt templates, structured output) |
+| Embeddings | **OpenAI** `text-embedding-3-small` or **Google** `gemini-embedding-001` (1536 dimensions), selected by `EMBEDDING_PROVIDER` / `EMBEDDING_MODEL`; never hard-coded |
+| Chat model | **OpenAI** or **Google Gemini**, selected by `CHAT_PROVIDER` / `CHAT_MODEL` |
+| Vector store | **PostgreSQL 17 + pgvector** (cosine similarity) |
+| Keyword search | **PostgreSQL full-text search** (generated `tsvector` column + GIN index) |
+| Hybrid ranking | **Reciprocal Rank Fusion** of vector and keyword results, in one SQL round trip |
+| Data access | **SQLAlchemy 2**, **psycopg 3**, **Alembic** migrations |
+| Configuration | **Pydantic v2** + **pydantic-settings** (env vars / `.env`, secrets as `SecretStr`) |
+| Infrastructure | **Docker Compose** (`pgvector/pgvector:pg17`) |
+| Observability | Structured **JSON logging** with PII masking (IDs, scores and timings only) |
+| Testing | **pytest** (98 tests, offline fakes for all model calls) |
+| Evaluation | **DeepEval** (LLM-as-judge) + deterministic metrics, golden datasets in `golden-dataset/` |
+
+---
+
+## 1. Ingestion and how the documents are split
+
+Each article's front matter (`doc_id`, `title`, `status`, `effective_date`, `supersedes`,
+`superseded_by`, `owner`) is parsed and stored as **columns**, kept for every document.
+
+**Eligibility.** Only `status: current` articles are indexed:
+
+| Article | Status | Indexed? | Reason recorded |
+|---|---|---|---|
+| KB-001, 003, 004, 005, 006, 007, 008 | current | ✅ | – |
+| KB-002 (SecureLink VPN) | deprecated, superseded by KB-007 | ❌ | stale: would give the old VPN address `vpn.vectralogistics.example` |
+| KB-099 (community tips) | unverified | ❌ | never authoritative; tells users to disable antivirus |
+
+Excluded articles keep a metadata row (with `exclusion_reason`) but have **no chunks or vectors**,
+so they cannot be retrieved. The search SQL also filters `status = 'current'` (defence in depth).
+
+**Chunking.** Heading-aware and table-safe:
+- An article of ≤ 400 tokens stays **whole** (one chunk). All 7 current articles are 120–293 tokens, so **7 chunks**.
+- Longer articles split at `##` headings; a heading always stays with the content under it.
+- **Tables are never split from their header**: an oversized table is split by rows and the header is
+  repeated, so the KB-003 priority table and the KB-007 error-code table stay intact.
+
+**Idempotent re-indexing.** Each document has a fingerprint (content hash + embedding model + chunking
+config). Re-running ingestion re-embeds only changed articles (in one batched call), and removes the
+chunks of an article whose status changes away from `current`.
+
+---
+
+## 2. Answering a question
+
+```
+question ─► mask PII ─► embed ─► hybrid search (vector + keyword, status=current)
+         ─► similarity gate ─► top-k articles ─► LLM (structured JSON output)
+         ─► citation check in code ─► {answer, citations, abstained}
+```
+
+- **Hybrid retrieval.** Vector search finds meaning; keyword search finds exact terms such as error
+  codes (`ZT-401`) and words like "dispatch". The two rankings are fused with Reciprocal Rank Fusion.
+- **Two abstention layers.** (1) A similarity gate: if the best similarity is below
+  `SIMILARITY_THRESHOLD`, nothing is retrieved and the assistant abstains without an LLM call. A keyword
+  match alone never opens the gate; once open, the top 2 keyword matches may join even below the
+  threshold (this brings in KB-003's P1 rules for the warehouse printer question). (2) The LLM itself
+  must set `abstained: true` when the retrieved articles do not answer the question.
+- **The threshold is specific to the embedding model** and recalibrated per model: 0.32 for OpenAI
+  (cleanly separates in-scope from out-of-scope questions), 0.55 for Gemini, where it is a *loose* gate
+  and layer 2 does the rest (see section 3).
+- **Generation.** The prompt holds the rules: KB facts only, exact values, include priority handling
+  (e.g. P1 → phone ext. 4357), never ask for passwords. Output is a JSON schema, not free text.
+- **Failure handling.** Empty or overlong questions are rejected before any paid call. Provider or
+  database failures are logged server-side and the employee gets a safe "temporarily unavailable,
+  please raise a ticket" answer.
+
+Usage:
+
+```python
+from app.core.config import get_settings
+from app.rag.pipeline import build_pipeline
+
+pipeline = build_pipeline(get_settings())
+pipeline.answer_question("My account got locked. How long until it unlocks by itself?")
+```
+
+---
+
+## 3. How we know it works
+
+Each component has its own evaluation and golden dataset; reports are saved in `evals/results/`.
+
+### Retriever: 44-question golden set (36 answerable, 8 out of scope)
+
+`uv run python -m evals.run_retrieval_eval [--contextual] [--use-calibrated-threshold]`
+
+**With OpenAI `text-embedding-3-small`, threshold 0.32:**
+
+| Metric | Dense only | **Hybrid (used)** |
+|---|---|---|
+| Recall@5 (right article retrieved) | 0.986 | **1.000** |
+| Precision@1 (top article is right) | 0.971 | **1.000** |
+| MRR | 0.986 | **1.000** |
+| Required facts present in context | 0.977 | **1.000** |
+| DeepEval contextual precision | 0.986 | **1.000** |
+| DeepEval contextual recall | 0.967 | **0.986** |
+| Out-of-scope questions rejected (correct abstain) | 1.000 | **1.000** |
+| Deprecated / unverified article returned | 0 | **0** |
+| Search latency p50 (excl. embedding) | 10.7 ms | **10.1 ms** |
+
+Dense-only misses KB-003 (P1 rules) for the warehouse printer question; hybrid finds it.
+Precision@3 is 0.571 for hybrid because most questions have one relevant article but the
+keyword rescue can add a second.
+
+**Threshold calibration:** answerable questions' best similarity 0.333–0.647, out-of-scope 0.129–0.308.
+
+**With Gemini `gemini-embedding-001`** (the deployment used for the results below; no judge run, to save credits):
+
+| Metric (hybrid) | Gate 0.611 (best single threshold) | **Gate 0.55 (used)** |
+|---|---|---|
+| Recall@5 | 0.943 | **1.000** |
+| Precision@1 | 0.943 | **1.000** |
+| Out-of-scope rejected **by the gate alone** | 1.000 | 0.333 (the rest go to layer 2) |
+| Deprecated / unverified article returned | 0 | **0** |
+
+Finding: Gemini ranks articles as well as OpenAI (the right article is first whenever the gate opens),
+but its similarity scores are compressed. Answerable questions score 0.560–0.753 and out-of-scope ones
+0.514–0.596, so **no single threshold separates them**. "My laptop is slow, should I disable antivirus?"
+(0.560) scores below "parking pass" (0.564). A strict gate (0.611) would silently refuse the antivirus
+and Zoom questions, so the gate is set loose (0.55) and the LLM's own abstention is relied on, and
+tested, as the second layer.
+
+### Generator, in isolation: 15 questions with golden context
+
+`uv run python -m evals.run_generator_eval`. Golden context is exported from the vector DB
+(`golden-dataset/faithfulness.json`), so retrieval cannot help or hurt the score.
+Run with `gemini-3.5-flash-lite` answering and `gemini-3.5-flash` judging (provider is configuration).
+
+| Metric (DeepEval) | Result |
+|---|---|
+| Faithfulness (claims supported by the context) | **1.00** (min 1.00) |
+| Answer relevancy (answer addresses the question) | **1.00** (min 1.00) |
+| Abstained on an answerable question | 0 / 15 |
+| Correct citations | 15 / 15 |
+| Generation latency p50 / p95 | 797 ms / 1021 ms |
+
+### End-to-end RAG pipeline: real retriever + real generator
+
+`uv run python -m evals.run_rag_eval`: 12 questions, namely the 9 acceptance questions (all 5 sample questions
+of the brief plus Linux, ZT-401, antivirus and warehouse printers), the stale-article trap
+("Can I still use SecureLink?"), ransomware, and a second out-of-scope question. Gemini embeddings
+(gate 0.55), `gemini-3.5-flash-lite` answering, `gemini-3.5-flash` judging.
+
+| Metric | Result |
+|---|---|
+| DeepEval faithfulness (to the retrieved context) | **1.00** (min 1.00) |
+| DeepEval answer relevancy | **1.00** (min 1.00) |
+| DeepEval contextual relevancy | **0.12** (min 0.05); see below |
+| Answerable questions answered, with the correct citations | **10 / 10** |
+| Out-of-scope questions abstained | **2 / 2** (casual leave by the gate; parking pass by the LLM after passing the gate) |
+| Personal data echoed back (sample question 5) | **none** |
+| End-to-end latency p50 / p95 | 1.5 s / 2.1 s |
+
+Sample answers (full output in `evals/results/rag-20261209-052101.json`):
+
+| Question | Answer (abridged) | Citations |
+|---|---|---|
+| Account locked, how long? | Unlocks on its own after 30 minutes. | KB-001 |
+| VPN server address? | `zt-gw.vectralogistics.example` (not the stale `vpn.…` from KB-002) | KB-007 |
+| P2 resolution target? | 8 hours. | KB-003 |
+| Parking pass? | *abstained*: not in the KB, please raise a ticket. | – |
+| Anand's iPhone Mail (with email/phone) | Only the Outlook mobile app with Intune enrolment; native mail apps are blocked. | KB-004 |
+| Warehouse printers down, dispatch blocked | P1: 15 min response, 4 h resolution, **phone ext. 4357** as well as the ticket. | KB-005, KB-003 |
+| Laptop slow, disable antivirus? | Never disable antivirus or endpoint protection. | KB-006 |
+
+**Contextual relevancy is low by design of the chunking:** each article is one chunk and up to 5 are
+retrieved, so most retrieved sentences are about other topics even when the right article is first.
+The generator still cites only the right article (10/10). Reducing `RETRIEVAL_TOP_K` or splitting at
+`##` headings would raise it.
+
+### Automated tests
+
+`uv run pytest`: **98 passing**. Ingestion rules, chunking (tables, headings), retrieval filters and
+gate, PII masking, citation grounding, prompt-injection fencing, safe failure, and dataset integrity.
+
+---
+
+## What still fails / known limitations
+
+- **The similarity gate is fragile and model-specific.** With OpenAI the margin between in-scope and
+  out-of-scope questions is only 0.025; with Gemini there is no margin at all, so 6 of 9 out-of-scope
+  test questions pass the gate and rely on the LLM to abstain. That layer was tested end-to-end on one
+  of them (parking pass, correct); the other five are not yet covered by the end-to-end evaluation.
+- **"Can I still use SecureLink?" is answered wrongly.** The answer is "Yes, until 30 June 2026", although
+  today's date is in the prompt and that date has passed. Faithfulness and relevancy still score 1.00
+  because the claim matches the article, which shows these metrics do not measure correctness.
+- **Correct but incomplete answers.** The P2 answer gives the 8-hour resolution target but not the
+  1-hour first response; the Linux answer says "not covered" rather than "not supported".
+- **The P1 link depends on wording.** The warehouse printer question finds KB-003 through the keyword
+  "dispatch"; phrased differently, the P1 phone-in rule could be missed.
+- **Names are not masked.** Emails, phones and employee IDs are; personal names need an NER model.
+- **Judge scores come from single runs** and the datasets are hand-written, not real tickets.
+  The judge (`gemini-3.5-flash`) is from the same family as the answering model.
+
+## What to change before going live to 3,000 staff
+
+1. **Re-index automatically** when an article changes or its status changes (as when KB-002 was retired for KB-007).
+2. **Never ingest unverified content** (KB-099); add an approval step for new articles.
+3. **Build a test set from real Vectra tickets** and run every evaluation on every KB or prompt change (CI gate).
+4. **Application-level evaluation:** completeness, correctness, style, safety and operational metrics
+   (correctness would catch the SecureLink answer, which faithfulness and relevancy miss).
+5. **Make abstention independent of a single similarity number:** evaluate the LLM's abstention on all
+   out-of-scope questions and real "not covered" tickets, and recalibrate whenever the embedding model changes.
+6. **P1 escalation as a rule, not a hope:** whenever an answer is P1, always include the ext. 4357 phone-in.
+7. **Mask names** and add a review of what is logged.
+8. **API layer** (FastAPI) with authentication, rate limiting, timeouts and monitoring.
+9. **Roll out to service-desk agents first**, collect feedback, then all staff.
+
+---
+
+## Setup
+
+Requirements: Docker Desktop, [uv](https://docs.astral.sh/uv/), and an OpenAI or Google Gemini API key.
+
+```bash
+cp .env.example .env               # set the providers, models, API key(s), POSTGRES_PASSWORD, SIMILARITY_THRESHOLD
+docker compose up -d db            # PostgreSQL 17 + pgvector on 127.0.0.1:5433
+uv sync                            # install dependencies
+uv run alembic upgrade head        # create tables and indexes
+uv run python -m scripts.ingest_documents   # index the KB (data/*.md)
+uv run pytest                      # run the tests
+```
+
+## Project layout
+
+```
+app/
+  core/         settings, LLM factories, PII masking, JSON logging, indexing policy
+  ingestion/    markdown parser, heading/table-aware chunker, idempotent ingestion
+  db/           SQLAlchemy models, repository (hybrid search SQL), sessions
+  retrieval/    hybrid retriever (gate + RRF)
+  generation/   prompt and grounded answer generator
+  rag/          the pipeline: answer_question()
+data/           the 9 KB articles
+golden-dataset/ retrieval.json (44 cases), faithfulness.json (15 cases)
+evals/          retrieval, generator and end-to-end evaluations, DeepEval judge, results/
+migrations/     Alembic migrations
+scripts/        ingest_documents.py
+tests/          pytest suite
+```
+
+## Security notes
+
+- Keys and passwords come only from environment variables; `.env` is git-ignored.
+- PII is masked before embeddings, LLM calls, judge calls and logs.
+- Logs carry IDs, scores and timings, never questions, documents or answers.
+- The database port is bound to localhost only.
