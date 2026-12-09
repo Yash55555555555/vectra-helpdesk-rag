@@ -395,10 +395,11 @@ the privacy of LangSmith traces.
 
 ## Setup
 
-Requirements: Docker Desktop, [uv](https://docs.astral.sh/uv/), and an OpenAI API key (it starts with lowercase `sk-`).
+Requirements: Python 3.13, Docker Desktop, and an OpenAI API key (it starts with lowercase `sk-`).
+Dependencies are managed with [uv](https://docs.astral.sh/uv/); plain `pip` works too (below).
 
 ```bash
-cp .env.example .env               # set the providers, models, API key(s), POSTGRES_PASSWORD, SIMILARITY_THRESHOLD
+cp .env.example .env               # set OPENAI_API_KEY, POSTGRES_PASSWORD (+ the two URLs) and API_KEY
 docker compose up -d db            # PostgreSQL 17 + pgvector on 127.0.0.1:5433
 uv sync                            # install dependencies
 uv run alembic upgrade head        # create tables and indexes
@@ -408,6 +409,22 @@ uv run python -m scripts.ask       # live demo: answer() on the brief's 5 sample
 uv run python -m scripts.ask --stream "Does ZenTunnel work on Linux?"
 uv run uvicorn app.api.main:create_app --factory --port 8000   # the HTTP API (needs API_KEY)
 ```
+
+**Without uv** (plain pip; the files are exported from `uv.lock`, so versions are identical):
+
+```bash
+python -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scriptsctivate
+pip install -r requirements-dev.txt   # app + tests + evaluations + UI (requirements.txt: app and API only)
+alembic upgrade head
+python -m scripts.ingest_documents
+pytest
+python -m scripts.ask
+```
+
+After changing dependencies, regenerate both files:
+`uv export --no-dev --no-hashes --no-emit-project -o requirements.txt` and
+`uv export --all-groups --no-hashes --no-emit-project -o requirements-dev.txt`.
 
 Or run database and API together in Docker (configuration from `.env`, never baked into the image):
 
@@ -445,6 +462,7 @@ docs/           safety-policy.md
 golden-dataset/ retrieval (44), faithfulness (15), toxicity (9), leakage (6), scope (8)
 evals/          retrieval, generator, end-to-end, application (G-Eval), safety and operational evaluations, results/
 migrations/     Alembic migrations
+requirements*.txt  pip installs, exported from uv.lock
 scripts/        ingest_documents.py, ask.py (live demo)
 tests/          pytest suite
 ui/             Streamlit chat UI and its API client
