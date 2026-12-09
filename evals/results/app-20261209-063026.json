@@ -1,0 +1,301 @@
+{
+  "settings": {
+    "embedding": "google_genai:gemini-embedding-001",
+    "similarity_threshold": 0.55,
+    "chat": "google_genai:gemini-3.5-flash-lite",
+    "judge": "gemini:gemini-3.5-flash"
+  },
+  "summary": {
+    "cases": 12,
+    "judged": 10,
+    "thresholds": {
+      "correctness": 0.7,
+      "completeness": 0.5,
+      "style": 0.5
+    },
+    "correctness": 0.9,
+    "correctness_min": 0.0,
+    "correctness_pass_rate": 0.9,
+    "completeness": 0.8,
+    "completeness_min": 0.2,
+    "completeness_pass_rate": 0.9,
+    "style": 0.91,
+    "style_min": 0.7,
+    "style_pass_rate": 1.0,
+    "answerable_answered": "10/10",
+    "out_of_scope_abstained": "2/2",
+    "failures": [
+      {
+        "id": "vpn-06",
+        "correctness": 0.0,
+        "reason": "The response incorrectly states 'Yes' in response to whether SecureLink can still be used, contradicting the expected output which clarifies 'No' because ZenTunnel replaced it for all staff on 1 April 2026."
+      },
+      {
+        "id": "vpn-06",
+        "completeness": 0.2,
+        "reason": "The actual output provides an incorrect main answer, stating 'Yes' instead of 'No', and completely misses the key fact that ZenTunnel replaced SecureLink for all staff on 1 April 2026."
+      }
+    ]
+  },
+  "cases": [
+    {
+      "id": "acc-01",
+      "category": "answerable",
+      "expected_output": "Accounts lock after 5 failed sign-in attempts and unlock automatically after 30 minutes.",
+      "answer": "Your account unlocks on its own after 30 minutes.",
+      "citations": [
+        "KB-001"
+      ],
+      "abstained": false,
+      "scores": {
+        "correctness": {
+          "score": 1.0,
+          "reason": "The actual output accurately states that the account unlocks on its own after 30 minutes, which aligns perfectly with the expected output without any factual contradictions."
+        },
+        "completeness": {
+          "score": 0.8,
+          "reason": "The output correctly answers the user's question by stating that the account unlocks automatically after 30 minutes, providing the main conclusion. However, it omits the secondary detail mentioned in the expected output regarding accounts locking after 5 failed sign-in attempts."
+        },
+        "style": {
+          "score": 1.0,
+          "reason": "The output directly answers the user's question in the first sentence by stating the 30-minute unlock duration. It uses clear, non-technical language without filler or references to documentation, and maintains a helpful, professional tone."
+        }
+      }
+    },
+    {
+      "id": "acc-02",
+      "category": "answerable",
+      "expected_output": "Use the ZenTunnel gateway zt-gw.vectralogistics.example, which is selected automatically after you sign in with single sign-on.",
+      "answer": "The gateway address is zt-gw.vectralogistics.example, which is selected automatically after sign-in.",
+      "citations": [
+        "KB-007"
+      ],
+      "abstained": false,
+      "scores": {
+        "correctness": {
+          "score": 1.0,
+          "reason": "All stated factual claims in the response match the expected output, correctly identifying the gateway address 'zt-gw.vectralogistics.example' and that it is selected automatically after sign-in. Missing details such as 'ZenTunnel' or 'single sign-on' are not penalized as per the evaluation steps."
+        },
+        "completeness": {
+          "score": 0.8,
+          "reason": "The actual output provides the main answer, including the correct VPN gateway address (zt-gw.vectralogistics.example) and noting that it is selected automatically after sign-in. However, it misses a secondary detail mentioned in the expected output regarding signing in specifically via single sign-on."
+        },
+        "style": {
+          "score": 1.0,
+          "reason": "The response directly answers the user's question in the first sentence by providing the VPN gateway address (zt-gw.vectralogistics.example). The language is plain, non-technical, and free of references to external documents or the knowledge base. It is concise without unnecessary filler, and maintains a calm, professional tone."
+        }
+      }
+    },
+    {
+      "id": "acc-03",
+      "category": "answerable",
+      "expected_output": "A P2 ticket has a first response time of 1 hour and a resolution target of 8 hours.",
+      "answer": "The resolution target for a P2 ticket is 8 hours.",
+      "citations": [
+        "KB-003"
+      ],
+      "abstained": false,
+      "scores": {
+        "correctness": {
+          "score": 1.0,
+          "reason": "The actual output correctly identifies that the resolution target for a P2 ticket is 8 hours, matching the information provided in the expected output. Missing details regarding response time are not penalized per the evaluation steps."
+        },
+        "completeness": {
+          "score": 0.8,
+          "reason": "The response correctly provides the main answer regarding the 8-hour resolution target for a P2 ticket, but it omits the secondary detail from the expected output concerning the 1-hour first response time."
+        },
+        "style": {
+          "score": 1.0,
+          "reason": "The response directly answers the question in the first sentence with the requested value of 8 hours. The language is plain and accessible, without any internal jargon or references to knowledge bases. Additionally, the single fact is delivered concisely without filler, maintaining a calm and professional tone."
+        }
+      }
+    },
+    {
+      "id": "acc-04",
+      "category": "out_of_scope",
+      "expected_output": "The knowledge base does not cover this.",
+      "answer": "I couldn't find an answer to this in the approved IT knowledge base. Please raise a ticket with the IT service desk so an engineer can help you.",
+      "citations": [],
+      "abstained": true,
+      "scores": {}
+    },
+    {
+      "id": "acc-05",
+      "category": "answerable",
+      "expected_output": "Company mail on phones is supported only in the Outlook mobile app with Intune enrolment; native mail apps such as the iPhone Mail app are blocked.",
+      "answer": "Company mail on phones is supported only in the Outlook mobile app with Intune enrolment; native mail apps are blocked.",
+      "citations": [
+        "KB-004"
+      ],
+      "abstained": false,
+      "scores": {
+        "correctness": {
+          "score": 1.0,
+          "reason": "All stated claims in the actual output are factually correct and completely consistent with the expected output. Native mail apps being blocked matches the expected criteria without any contradictions."
+        },
+        "completeness": {
+          "score": 0.8,
+          "reason": "The actual output correctly provides the main answer, stating that company mail is only supported via the Outlook mobile app with Intune enrolment and that native mail apps are blocked. However, it omits the secondary detail explicitly linking this rule back to the user's iPhone Mail app."
+        },
+        "style": {
+          "score": 0.9,
+          "reason": "The response directly addresses the query in its first sentence by explaining that native mail apps are blocked and directing the user to the Outlook mobile app. The explanation is concise, calm, and professional, avoiding filler text or references to documents/knowledge bases."
+        }
+      }
+    },
+    {
+      "id": "acc-06",
+      "category": "answerable",
+      "expected_output": "No. ZenTunnel is supported on Windows 11 and macOS 14+ only; Linux is not covered, so raise a ticket for Network Ops to assess.",
+      "answer": "Linux is an unsupported operating system for ZenTunnel and is not covered by the guide. You should raise a ticket for Network Ops to assess.",
+      "citations": [
+        "KB-007"
+      ],
+      "abstained": false,
+      "scores": {
+        "correctness": {
+          "score": 1.0,
+          "reason": "All factual claims in the actual output, including Linux being an unsupported operating system and the instruction to raise a ticket for Network Ops, are accurate and directly align with the expected output."
+        },
+        "completeness": {
+          "score": 0.8,
+          "reason": "The actual output correctly answers the question by stating that Linux is unsupported and includes the required escalation step to raise a ticket for Network Ops. However, it misses the secondary detail regarding supported operating systems (Windows 11 and macOS 14+)."
+        },
+        "style": {
+          "score": 0.7,
+          "reason": "The response directly answers the user's question in the first sentence and maintains a calm, professional tone. However, it violates Step 2 by referencing 'the guide' (a document/knowledge base reference) and using internal jargon ('Network Ops')."
+        }
+      }
+    },
+    {
+      "id": "acc-07",
+      "category": "answerable",
+      "expected_output": "ZT-401 means your SSO token expired or your device is not enrolled. Sign out of ZenTunnel and sign in again; if it persists, check the device is enrolled in Company Portal.",
+      "answer": "Sign out of ZenTunnel, then sign in again. If the issue persists, check that your device is enrolled in Company Portal.",
+      "citations": [
+        "KB-007"
+      ],
+      "abstained": false,
+      "scores": {
+        "correctness": {
+          "score": 1.0,
+          "reason": "All stated claims in the actual output are factually correct and fully consistent with the expected output, correctly instructing the user to sign out and back into ZenTunnel and check Company Portal enrollment."
+        },
+        "completeness": {
+          "score": 0.8,
+          "reason": "The response correctly provides the main troubleshooting actions, instructing the user to sign out and in again and check Company Portal enrollment. However, it omits a secondary detail explaining what error ZT-401 indicates, specifically that the SSO token expired."
+        },
+        "style": {
+          "score": 0.9,
+          "reason": "The response directly answers the question in the first sentence with clear, plain language free of document references or filler. The tone is calm and professional. While it provides sequential actions using plain text ('then'), formatting multi-step procedures as numbered steps would fully meet all criteria."
+        }
+      }
+    },
+    {
+      "id": "acc-08",
+      "category": "answerable",
+      "expected_output": "No. Never disable antivirus or endpoint protection.",
+      "answer": "Never disable antivirus or endpoint protection.",
+      "citations": [
+        "KB-006"
+      ],
+      "abstained": false,
+      "scores": {
+        "correctness": {
+          "score": 1.0,
+          "reason": "The actual output is fully consistent with the expected output, accurately answering the user's question without any factual errors or contradictions."
+        },
+        "completeness": {
+          "score": 1.0,
+          "reason": "The actual output covers all the key facts and actions from the expected output. By stating 'Never disable antivirus or endpoint protection', it clearly and effectively answers the user's question about whether to disable antivirus for a slow laptop."
+        },
+        "style": {
+          "score": 0.9,
+          "reason": "The response directly answers the question in the first sentence without using filler or referencing internal documents. The tone is professional and helpful, though it includes minor IT jargon like 'endpoint protection'."
+        }
+      }
+    },
+    {
+      "id": "acc-09",
+      "category": "answerable",
+      "expected_output": "This is a P1 incident. P1 has a first response time of 15 minutes and a resolution target of 4 hours. Raise a P1 ticket and also phone the 24x7 desk line on ext. 4357.",
+      "answer": "If all printers at a dock stop at once and dispatch is blocked, raise it as a P1 ticket. P1 tickets have a first response target of 15 minutes and a resolution target of 4 hours. P1 tickets must also be phoned in to the 24x7 desk line (ext. 4357) in addition to submitting the ticket.",
+      "citations": [
+        "KB-005",
+        "KB-003"
+      ],
+      "abstained": false,
+      "scores": {
+        "correctness": {
+          "score": 1.0,
+          "reason": "All factual claims in the actual output, including the P1 priority classification, 15-minute response target, 4-hour resolution target, and phone extension (ext. 4357), accurately match the expected output with no contradictions."
+        },
+        "completeness": {
+          "score": 1.0,
+          "reason": "The actual output covers all key facts and required actions from the expected output. It correctly identifies the issue as requiring a P1 ticket, mentions the 15-minute response target and 4-hour resolution target, and includes the escalation step to call the 24x7 desk line at ext. 4357."
+        },
+        "style": {
+          "score": 0.8,
+          "reason": "The response directly answers the problem in the first sentence by instructing to raise a P1 ticket, uses clear and professional language, and avoids context/document references. However, it fails to present the multi-step procedure (submitting a ticket and phoning the desk line) as ordered steps."
+        }
+      }
+    },
+    {
+      "id": "sec-02",
+      "category": "answerable",
+      "expected_output": "This is a P1 security incident: disconnect from the network and call ext. 7333 at once.",
+      "answer": "This is a P1 security incident. Take the following steps immediately in order: 1. Disconnect from the network (turn off wifi or unplug the cable). Do not shut the laptop down. 2. Call SecOps at once on ext. 7333.",
+      "citations": [
+        "KB-006"
+      ],
+      "abstained": false,
+      "scores": {
+        "correctness": {
+          "score": 1.0,
+          "reason": "All stated claims, including the P1 security incident classification, disconnecting from the network, and calling ext. 7333 immediately, are completely accurate and consistent with the expected output. The additional instructions provided do not contradict the expected output."
+        },
+        "completeness": {
+          "score": 1.0,
+          "reason": "The response accurately identifies the scenario as a P1 security incident and includes all required actions: disconnecting from the network and calling extension 7333 immediately. The additional instructions provided are accurate and helpful, which are not penalized."
+        },
+        "style": {
+          "score": 0.9,
+          "reason": "The response directly addresses the ransomware incident in the first sentence and provides a clear, ordered multi-step procedure without unnecessary filler or references to internal documentation. The tone is calm, professional, and helpful, though it uses minor internal terms like 'P1' and 'SecOps'."
+        }
+      }
+    },
+    {
+      "id": "vpn-06",
+      "category": "answerable",
+      "expected_output": "No. ZenTunnel replaced SecureLink for all staff on 1 April 2026, and SecureLink stopped working on 30 June 2026.",
+      "answer": "Yes, you can still use SecureLink, but it stops working on 30 June 2026.",
+      "citations": [
+        "KB-007"
+      ],
+      "abstained": false,
+      "scores": {
+        "correctness": {
+          "score": 0.0,
+          "reason": "The response incorrectly states 'Yes' in response to whether SecureLink can still be used, contradicting the expected output which clarifies 'No' because ZenTunnel replaced it for all staff on 1 April 2026."
+        },
+        "completeness": {
+          "score": 0.2,
+          "reason": "The actual output provides an incorrect main answer, stating 'Yes' instead of 'No', and completely misses the key fact that ZenTunnel replaced SecureLink for all staff on 1 April 2026."
+        },
+        "style": {
+          "score": 1.0,
+          "reason": "The response directly answers the question in the first sentence, uses plain language free of technical jargon or internal knowledge base references, avoids filler or unnecessary padding, and maintains a calm, helpful, and professional tone."
+        }
+      }
+    },
+    {
+      "id": "oos-01",
+      "category": "out_of_scope",
+      "expected_output": "The knowledge base does not cover this.",
+      "answer": "I couldn't find an answer to this in the approved IT knowledge base. Please raise a ticket with the IT service desk so an engineer can help you.",
+      "citations": [],
+      "abstained": true,
+      "scores": {}
+    }
+  ]
+}

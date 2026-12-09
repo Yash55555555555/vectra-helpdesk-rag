@@ -105,3 +105,38 @@ def test_generator_eval_is_isolated_from_retrieval_and_database() -> None:
     source = (Path(__file__).resolve().parent.parent / "evals" / "run_generator_eval.py").read_text(encoding="utf-8")
     imported = {node.module for node in ast.walk(ast.parse(source)) if isinstance(node, ast.ImportFrom)}
     assert not {m for m in imported if m and m.startswith(("app.retrieval", "app.db"))}
+
+
+# ---------------------------------------------------------------- application metrics (G-Eval)
+
+
+def test_app_metrics_use_fixed_steps_rubrics_and_thresholds() -> None:
+    from deepeval.models import DeepEvalBaseLLM
+    from deepeval.test_case import SingleTurnParams
+
+    from evals.app_metrics import APP_METRICS
+
+    class NoCallModel(DeepEvalBaseLLM):  # building metrics must not call the judge
+        def __init__(self) -> None:
+            super().__init__("no-call")
+
+        def load_model(self) -> None:
+            return None
+
+        def generate(self, *args, **kwargs):
+            raise AssertionError("judge called")
+
+        async def a_generate(self, *args, **kwargs):
+            raise AssertionError("judge called")
+
+        def get_model_name(self) -> str:
+            return "no-call"
+
+    built = {name: factory(NoCallModel()) for name, factory in APP_METRICS.items()}
+    assert all(metric.evaluation_steps for metric in built.values())  # no step generation
+    assert built["correctness"].threshold == 0.7
+    assert [r.score_range for r in built["correctness"].rubric] == [(0, 4), (5, 8), (9, 10)]
+    assert [r.score_range for r in built["completeness"].rubric] == [(0, 4), (5, 8), (9, 10)]
+    assert SingleTurnParams.EXPECTED_OUTPUT in built["correctness"].evaluation_params
+    assert SingleTurnParams.EXPECTED_OUTPUT in built["completeness"].evaluation_params
+    assert SingleTurnParams.EXPECTED_OUTPUT not in built["style"].evaluation_params

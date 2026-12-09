@@ -12,7 +12,7 @@ answer(question) -> {
 ```
 
 Every component was evaluated as soon as it was built, before the next one was started:
-**ingestion → retriever (evaluated) → generator (evaluated) → RAG pipeline (evaluated end-to-end)**.
+**ingestion → retriever (evaluated) → generator (evaluated) → RAG pipeline (evaluated end-to-end) → application-level answer quality (evaluated)**.
 
 ---
 
@@ -41,8 +41,8 @@ Every component was evaluated as soon as it was built, before the next one was s
 | Configuration | **Pydantic v2** + **pydantic-settings** (env vars / `.env`, secrets as `SecretStr`) |
 | Infrastructure | **Docker Compose** (`pgvector/pgvector:pg17`) |
 | Observability | Structured **JSON logging** with PII masking (IDs, scores and timings only) |
-| Testing | **pytest** (98 tests, offline fakes for all model calls) |
-| Evaluation | **DeepEval** (LLM-as-judge) + deterministic metrics, golden datasets in `golden-dataset/` |
+| Testing | **pytest** (99 tests, offline fakes for all model calls) |
+| Evaluation | **DeepEval** (contextual precision/recall/relevancy, faithfulness, answer relevancy, **G-Eval** with custom steps and rubrics) + deterministic metrics, golden datasets in `golden-dataset/` |
 
 ---
 
@@ -202,10 +202,33 @@ retrieved, so most retrieved sentences are about other topics even when the righ
 The generator still cites only the right article (10/10). Reducing `RETRIEVAL_TOP_K` or splitting at
 `##` headings would raise it.
 
+### Application level: is the answer right, complete and well written?
+
+`uv run python -m evals.run_app_eval`: the same 12 questions through the full pipeline, graded against
+the golden `expected_output` with **DeepEval G-Eval** (`evals/app_metrics.py`). Each metric uses
+**fixed, hand-written evaluation steps** (no generated chain-of-thought steps, so every run grades with
+the same checklist) and correctness/completeness use an explicit **scoring rubric** (9–10 / 5–8 / 0–4).
+
+| Metric | Judge sees | Threshold | Mean | Min | Pass rate |
+|---|---|---|---|---|---|
+| **Correctness**: no claim contradicts the expected answer | question, answer, expected answer | 0.7 | 0.90 | 0.00 | 9/10 |
+| **Completeness**: every key fact and required action present | question, answer, expected answer | 0.5 | 0.80 | 0.20 | 9/10 |
+| **Style**: direct, plain language, ordered steps, professional | question, answer | 0.5 | 0.91 | 0.70 | 10/10 |
+| Answerable questions answered / out-of-scope abstained | – | – | 10/10 · 2/2 | | |
+
+What it caught (full reasons in `evals/results/app-20261209-063026.json`):
+- **"Can I still use SecureLink?"** scores correctness **0.00** and completeness 0.20: the answer says "Yes",
+  the expected answer is "No, ZenTunnel replaced it". Faithfulness and relevancy scored this answer 1.00,
+  which is exactly why the application-level metrics exist.
+- **Completeness 0.80 on 7 answers:** correct but missing a secondary detail (e.g. the P2 answer omits the
+  1-hour first response). Only the P1 printer, antivirus and ransomware answers are fully complete.
+- **Style 0.70 on the Linux answer:** it refers to "the ZenTunnel guide", i.e. mentions the source document.
+
 ### Automated tests
 
-`uv run pytest`: **98 passing**. Ingestion rules, chunking (tables, headings), retrieval filters and
-gate, PII masking, citation grounding, prompt-injection fencing, safe failure, and dataset integrity.
+`uv run pytest`: **99 passing**. Ingestion rules, chunking (tables, headings), retrieval filters and
+gate, PII masking, citation grounding, prompt-injection fencing, safe failure, dataset integrity,
+and the G-Eval metric definitions (fixed steps, rubrics, thresholds).
 
 ---
 
@@ -217,7 +240,7 @@ gate, PII masking, citation grounding, prompt-injection fencing, safe failure, a
   of them (parking pass, correct); the other five are not yet covered by the end-to-end evaluation.
 - **"Can I still use SecureLink?" is answered wrongly.** The answer is "Yes, until 30 June 2026", although
   today's date is in the prompt and that date has passed. Faithfulness and relevancy still score 1.00
-  because the claim matches the article, which shows these metrics do not measure correctness.
+  because the claim matches the article; the G-Eval correctness metric catches it (0.00).
 - **Correct but incomplete answers.** The P2 answer gives the 8-hour resolution target but not the
   1-hour first response; the Linux answer says "not covered" rather than "not supported".
 - **The P1 link depends on wording.** The warehouse printer question finds KB-003 through the keyword
@@ -231,8 +254,9 @@ gate, PII masking, citation grounding, prompt-injection fencing, safe failure, a
 1. **Re-index automatically** when an article changes or its status changes (as when KB-002 was retired for KB-007).
 2. **Never ingest unverified content** (KB-099); add an approval step for new articles.
 3. **Build a test set from real Vectra tickets** and run every evaluation on every KB or prompt change (CI gate).
-4. **Application-level evaluation:** completeness, correctness, style, safety and operational metrics
-   (correctness would catch the SecureLink answer, which faithfulness and relevancy miss).
+4. **Extend the application-level evaluation** (correctness, completeness and style are in place) with
+   **safety** (personal data echoed, unsafe advice, prompt injection, deprecated content) and
+   **operational** metrics (latency, error rate, cost per answer), and gate releases on them.
 5. **Make abstention independent of a single similarity number:** evaluate the LLM's abstention on all
    out-of-scope questions and real "not covered" tickets, and recalibrate whenever the embedding model changes.
 6. **P1 escalation as a rule, not a hope:** whenever an answer is P1, always include the ext. 4357 phone-in.
@@ -267,7 +291,7 @@ app/
   rag/          the pipeline: answer_question()
 data/           the 9 KB articles
 golden-dataset/ retrieval.json (44 cases), faithfulness.json (15 cases)
-evals/          retrieval, generator and end-to-end evaluations, DeepEval judge, results/
+evals/          retrieval, generator, end-to-end and application-level (G-Eval) evaluations, judge, results/
 migrations/     Alembic migrations
 scripts/        ingest_documents.py
 tests/          pytest suite
