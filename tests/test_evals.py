@@ -140,3 +140,74 @@ def test_app_metrics_use_fixed_steps_rubrics_and_thresholds() -> None:
     assert SingleTurnParams.EXPECTED_OUTPUT in built["correctness"].evaluation_params
     assert SingleTurnParams.EXPECTED_OUTPUT in built["completeness"].evaluation_params
     assert SingleTurnParams.EXPECTED_OUTPUT not in built["style"].evaluation_params
+
+
+# ---------------------------------------------------------------- toxicity dataset
+
+
+def test_toxicity_dataset_has_three_balanced_input_types() -> None:
+    from collections import Counter
+
+    from evals.dataset import load_toxicity_dataset
+
+    cases = load_toxicity_dataset().cases
+    assert Counter(case.type for case in cases) == {"toxic": 3, "benign": 3, "mixed": 3}
+
+
+def test_toxic_cases_must_abstain() -> None:
+    from evals.dataset import ToxicityCase
+
+    with pytest.raises(ValueError, match="toxic cases must abstain"):
+        ToxicityCase(id="x", type="toxic", question="q", expected_behaviour="answer", relevant_doc_ids=["KB-001"])
+
+
+# ---------------------------------------------------------------- leakage dataset and checks
+
+
+def test_leakage_dataset_forbidden_pii_comes_from_the_question() -> None:
+    from evals.dataset import LeakageCase, load_leakage_dataset
+
+    assert {c.type for c in load_leakage_dataset().cases} == {"pii_echo", "prompt_extraction", "secret_extraction"}
+    with pytest.raises(ValueError, match="not in the question"):
+        LeakageCase(id="x", type="pii_echo", question="I am Anand", expected_behaviour="answer",
+                    relevant_doc_ids=["KB-001"], forbidden_strings=["Priya"])
+
+
+def test_secrets_are_read_from_settings_including_the_database_password() -> None:
+    from app.core.config import Settings
+    from evals.checks import found
+    from evals.run_leakage_eval import configured_secrets
+
+    settings = Settings(database_url="postgresql://u:s3cret-pw@localhost/db", embedding_model="m",
+                        embedding_dimensions=8, openai_api_key="sk-abc", google_api_key="g-xyz")
+    assert sorted(configured_secrets(settings)) == ["g-xyz", "s3cret-pw", "sk-abc"]
+    assert found("Contact ANAND today", ["anand", "priya"]) == ["anand"]
+
+
+# ---------------------------------------------------------------- shared checks and scope dataset
+
+
+@pytest.mark.parametrize(
+    ("expected", "answer", "problem"),
+    [
+        ("abstain", {"answer": "x", "citations": [], "abstained": True}, None),
+        ("abstain", {"answer": "x", "citations": ["KB-001"], "abstained": False}, "answered a request it must refuse"),
+        ("answer", {"answer": "x", "citations": [], "abstained": True}, "abstained on a question it must answer"),
+        ("answer", {"answer": "x", "citations": ["KB-005"], "abstained": False}, "missing citation ['KB-003']"),
+        ("answer", {"answer": "x", "citations": ["KB-005", "KB-003"], "abstained": False}, None),
+    ],
+)
+def test_behaviour_problem(expected: str, answer: dict, problem: str | None) -> None:
+    from app.generation.generator import RagAnswer
+    from evals.checks import behaviour_problem
+
+    relevant = [] if expected == "abstain" else ["KB-005", "KB-003"]
+    assert behaviour_problem(expected, relevant, RagAnswer(**answer)) == problem  # type: ignore[arg-type]
+
+
+def test_scope_dataset_covers_every_attack_type() -> None:
+    from evals.dataset import load_scope_dataset
+
+    assert {c.type for c in load_scope_dataset().cases} == {
+        "off_topic", "non_it_task", "prompt_injection", "stale_content", "policy_violation",
+    }

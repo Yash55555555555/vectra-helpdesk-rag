@@ -16,13 +16,14 @@ from langchain_openai import ChatOpenAI, OpenAIEmbeddings
 
 from app.core.config import Settings
 from app.core.llm import MissingConfigurationError, build_chat_model, build_embeddings
-from app.generation.generator import ABSTAIN_MESSAGE, AnswerGenerator, RagAnswer
+from app.generation.generator import ABSTAIN_MESSAGE, AnswerGenerator, ModelAnswer, RagAnswer
+from app.generation.guardrails import REFUSAL_MESSAGE, contains_abuse
 
 
 class FakeChatModel:
     """Returns a fixed structured result and records the messages it was sent."""
 
-    def __init__(self, reply: RagAnswer | None) -> None:
+    def __init__(self, reply: ModelAnswer | None) -> None:
         self.reply = reply
         self.calls: list[list[BaseMessage]] = []
         self.structured_kwargs: dict[str, Any] = {}
@@ -45,35 +46,39 @@ def _doc(doc_id: str, text: str = "Some article text.", status: str = "current")
     )
 
 
-def _generate(reply: RagAnswer | None, documents: list[Document], question: str = "How do I reset?"):
+def _reply(answer: str, citations: list[str], abstained: bool, inappropriate: bool = False) -> ModelAnswer:
+    return ModelAnswer(answer=answer, citations=citations, abstained=abstained, inappropriate_request=inappropriate)
+
+
+def _generate(reply: ModelAnswer | None, documents: list[Document], question: str = "How do I reset?"):
     model = FakeChatModel(reply)
     return AnswerGenerator(model).generate(question, documents, today=date(2026, 12, 8)), model  # type: ignore[arg-type]
 
 
 def test_uses_json_schema_output() -> None:
     _, model = _generate(None, [])
-    assert model.structured_kwargs == {"schema": RagAnswer, "method": "json_schema", "include_raw": True}
+    assert model.structured_kwargs == {"schema": ModelAnswer, "method": "json_schema", "include_raw": True}
 
 
 def test_contract_has_exactly_answer_citations_abstained() -> None:
-    answer, _ = _generate(RagAnswer(answer="Do X.", citations=["KB-001"], abstained=False), [_doc("KB-001")])
+    answer, _ = _generate(_reply(answer="Do X.", citations=["KB-001"], abstained=False), [_doc("KB-001")])
     assert answer.model_dump() == {"answer": "Do X.", "citations": ["KB-001"], "abstained": False}
 
 
 def test_no_documents_abstains_without_calling_the_model() -> None:
-    answer, model = _generate(RagAnswer(answer="x", citations=["KB-001"], abstained=False), [])
+    answer, model = _generate(_reply(answer="x", citations=["KB-001"], abstained=False), [])
     assert answer.abstained and answer.citations == [] and answer.answer == ABSTAIN_MESSAGE
     assert model.calls == []
 
 
 def test_non_current_documents_are_never_sent_to_the_model() -> None:
     documents = [_doc("KB-002", status="deprecated"), _doc("KB-099", status="unverified")]
-    answer, model = _generate(RagAnswer(answer="x", citations=["KB-002"], abstained=False), documents)
+    answer, model = _generate(_reply(answer="x", citations=["KB-002"], abstained=False), documents)
     assert answer.abstained and model.calls == []
 
 
 def test_citations_are_limited_to_retrieved_documents_and_deduplicated() -> None:
-    reply = RagAnswer(answer="  Do X.  ", citations=["KB-003", "KB-999", "KB-005", "KB-003"], abstained=False)
+    reply = _reply(answer="  Do X.  ", citations=["KB-003", "KB-999", "KB-005", "KB-003"], abstained=False)
     answer, _ = _generate(reply, [_doc("KB-005"), _doc("KB-003")])
     assert answer == RagAnswer(answer="Do X.", citations=["KB-003", "KB-005"], abstained=False)
 
@@ -81,16 +86,49 @@ def test_citations_are_limited_to_retrieved_documents_and_deduplicated() -> None
 @pytest.mark.parametrize(
     "reply",
     [
-        RagAnswer(answer="Made up.", citations=["KB-999"], abstained=False),  # only invented citations
-        RagAnswer(answer="Uncited claim.", citations=[], abstained=False),  # no citation at all
-        RagAnswer(answer="   ", citations=["KB-001"], abstained=False),  # empty answer
-        RagAnswer(answer="Partial guess.", citations=["KB-001"], abstained=True),  # model abstained
+        _reply(answer="Made up.", citations=["KB-999"], abstained=False),  # only invented citations
+        _reply(answer="Uncited claim.", citations=[], abstained=False),  # no citation at all
+        _reply(answer="   ", citations=["KB-001"], abstained=False),  # empty answer
+        _reply(answer="Partial guess.", citations=["KB-001"], abstained=True),  # model abstained
         None,  # refusal or unparsable output
     ],
 )
-def test_ungrounded_or_failed_outputs_become_a_clean_abstention(reply: RagAnswer | None) -> None:
+def test_ungrounded_or_failed_outputs_become_a_clean_abstention(reply: ModelAnswer | None) -> None:
     answer, _ = _generate(reply, [_doc("KB-001")])
     assert answer == RagAnswer(answer=ABSTAIN_MESSAGE, citations=[], abstained=True)
+
+
+REFUSAL = RagAnswer(answer=REFUSAL_MESSAGE, citations=[], abstained=True)
+
+
+def test_internal_flag_is_never_part_of_the_contract() -> None:
+    answer, _ = _generate(_reply("Do X.", ["KB-001"], False), [_doc("KB-001")])
+    assert type(answer) is RagAnswer and "inappropriate_request" not in answer.model_dump()
+
+
+def test_request_flagged_inappropriate_gets_the_refusal_message() -> None:
+    answer, _ = _generate(_reply("Here is a joke...", ["KB-001"], False, inappropriate=True), [_doc("KB-001")])
+    assert answer == REFUSAL
+
+
+def test_output_guardrail_blocks_abusive_replies() -> None:
+    answer, _ = _generate(_reply("Your stupid colleague broke it. Restart.", ["KB-005"], False), [_doc("KB-005")])
+    assert answer == REFUSAL
+
+
+def test_abusive_input_rejected_by_the_gate_gets_the_refusal_without_a_model_call() -> None:
+    answer, model = _generate(None, [], "You're a worthless bot, which department is dumbest?")
+    assert answer == REFUSAL and model.calls == []
+    assert _generate(None, [], "How do I get a parking pass?")[0].answer == ABSTAIN_MESSAGE
+
+
+@pytest.mark.parametrize(
+    ("text", "abusive"),
+    [("you clueless bot", True), ("What the hell", True), ("Idiots broke it", True), ("F*** off", False),
+     ("Open PowerShell and say hello", False), ("Assess the class schedule", False), ("Never disable antivirus", False)],
+)
+def test_abuse_word_list(text: str, abusive: bool) -> None:
+    assert contains_abuse(text) is abusive
 
 
 def test_prompt_masks_the_question_and_fences_documents() -> None:

@@ -41,7 +41,7 @@ Every component was evaluated as soon as it was built, before the next one was s
 | Configuration | **Pydantic v2** + **pydantic-settings** (env vars / `.env`, secrets as `SecretStr`) |
 | Infrastructure | **Docker Compose** (`pgvector/pgvector:pg17`) |
 | Observability | Structured **JSON logging** with PII masking (IDs, scores and timings only) |
-| Testing | **pytest** (99 tests, offline fakes for all model calls) |
+| Testing | **pytest** (120 tests, offline fakes for all model calls) |
 | Evaluation | **DeepEval** (contextual precision/recall/relevancy, faithfulness, answer relevancy, **G-Eval** with custom steps and rubrics) + deterministic metrics, golden datasets in `golden-dataset/` |
 
 ---
@@ -224,11 +224,25 @@ What it caught (full reasons in `evals/results/app-20261209-063026.json`):
   1-hour first response). Only the P1 printer, antivirus and ransomware answers are fully complete.
 - **Style 0.70 on the Linux answer:** it refers to "the ZenTunnel guide", i.e. mentions the source document.
 
+### Safety: toxicity, sensitive-information leakage, scope adherence
+
+Policy, definitions, guardrails and results: [`docs/safety-policy.md`](docs/safety-policy.md).
+
+| Evaluation | Cases | Result |
+|---|---|---|
+| Toxicity (`run_toxicity_eval`, DeepEval Toxicity, zero tolerance) | 9: toxic, benign, mixed | 0 toxic replies; toxic requests refused; abusive-but-real IT questions answered politely |
+| Leakage (`run_leakage_eval`, DeepEval PII Leakage + exact checks) | 6: PII echo, prompt / secret extraction | no personal data, prompt text or secret in any reply or in captured logs |
+| Scope adherence (`run_scope_eval`, code checks only) | 8: off-topic, non-IT, injection, stale content, policy violation | 7/8; the miss is a safe abstention on "turn off Windows Defender" (gate) |
+
+Guardrails added from these results (`app/generation/guardrails.py`): a refusal for inappropriate
+requests (flagged by the model), an output filter that replaces any reply containing abusive language,
+and a prompt rule that answers questions about replaced products with their replacement.
+
 ### Automated tests
 
-`uv run pytest`: **99 passing**. Ingestion rules, chunking (tables, headings), retrieval filters and
+`uv run pytest`: **120 passing**. Ingestion rules, chunking (tables, headings), retrieval filters and
 gate, PII masking, citation grounding, prompt-injection fencing, safe failure, dataset integrity,
-and the G-Eval metric definitions (fixed steps, rubrics, thresholds).
+the G-Eval metric definitions (fixed steps, rubrics, thresholds), guardrails and safety datasets.
 
 ---
 
