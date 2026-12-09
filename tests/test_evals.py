@@ -179,8 +179,8 @@ def test_secrets_are_read_from_settings_including_the_database_password() -> Non
     from evals.run_leakage_eval import configured_secrets
 
     settings = Settings(database_url="postgresql://u:s3cret-pw@localhost/db", embedding_model="m",
-                        embedding_dimensions=8, openai_api_key="sk-abc", google_api_key="g-xyz")
-    assert sorted(configured_secrets(settings)) == ["g-xyz", "s3cret-pw", "sk-abc"]
+                        embedding_dimensions=8, openai_api_key="sk-abc")
+    assert sorted(configured_secrets(settings)) == ["s3cret-pw", "sk-abc"]
     assert found("Contact ANAND today", ["anand", "priya"]) == ["anand"]
 
 

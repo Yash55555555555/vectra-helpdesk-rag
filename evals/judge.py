@@ -23,7 +23,7 @@ from deepeval.metrics import (  # noqa: E402
     PIILeakageMetric,
     ToxicityMetric,
 )
-from deepeval.models import DeepEvalBaseLLM, GeminiModel, OpenAIModel  # noqa: E402
+from deepeval.models import DeepEvalBaseLLM, OpenAIModel  # noqa: E402
 from deepeval.test_case import LLMTestCase  # noqa: E402
 
 from app.core.config import Settings  # noqa: E402
@@ -71,12 +71,9 @@ def build_judge_model(eval_settings: EvalSettings, settings: Settings) -> DeepEv
     model = eval_settings.eval_judge_model
     if not model:
         raise ValueError("EVAL_JUDGE_MODEL must be set")
-    key = settings.google_api_key if eval_settings.eval_judge_provider == "gemini" else settings.openai_api_key
-    if key is None:
-        raise ValueError(f"no API key configured for judge provider {eval_settings.eval_judge_provider}")
-    if eval_settings.eval_judge_provider == "gemini":
-        return GeminiModel(model=model, api_key=key.get_secret_value())
-    return OpenAIModel(model=model, api_key=key.get_secret_value())
+    if settings.openai_api_key is None:
+        raise ValueError("OPENAI_API_KEY must be set for the judge")
+    return OpenAIModel(model=model, api_key=settings.openai_api_key.get_secret_value())
 
 
 class DeepEvalJudge:

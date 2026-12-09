@@ -30,7 +30,7 @@ from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, BaseMessageChunk
 from langchain_core.runnables import RunnableSequence
 from langchain_core.utils.json import parse_partial_json
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 
 from app.core.policy import INDEXABLE_STATUSES
 from app.core.security import mask_pii
@@ -93,14 +93,14 @@ def refusal() -> RagAnswer:
 
 class AnswerGenerator:
     def __init__(self, model: BaseChatModel) -> None:
-        # Native JSON-schema output on both providers. LangChain builds it as
-        # (model bound to the schema) | (parser); streaming reads the bound model directly,
-        # and both paths use the same parser for the final, validated result.
+        # Native JSON-schema output: LangChain builds it as (model bound to the schema) |
+        # (provider parser). Only the bound model is used: the reply's JSON text is validated
+        # here against ModelAnswer, the same way for normal and streamed replies. (OpenAI's
+        # parser needs a pre-parsed field that a streamed reply does not carry.)
         structured = model.with_structured_output(ModelAnswer, method="json_schema")
         if not isinstance(structured, RunnableSequence):
             raise TypeError("expected structured output as a model | parser sequence")
         self._model = structured.first
-        self._parser = structured.last
 
     def generate(self, question: str, documents: Sequence[Document], *, today: date | None = None) -> RagAnswer:
         sources = _current(documents)
@@ -158,8 +158,8 @@ class AnswerGenerator:
         latency_ms = _ms_since(started)
         retrieved = list(dict.fromkeys(d.metadata["doc_id"] for d in sources))
         try:
-            parsed: ModelAnswer | None = self._parser.invoke(message)
-        except Exception:  # noqa: BLE001  refusal or unparsable output: treated as no answer
+            parsed: ModelAnswer | None = ModelAnswer.model_validate_json(message.text)
+        except ValidationError:  # refusal (no content) or malformed output: treated as no answer
             parsed = None
         answer = abstention() if parsed is None else _ground(parsed, set(retrieved))
         # Output guardrail: abusive language never reaches the employee.

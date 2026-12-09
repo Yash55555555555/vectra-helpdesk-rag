@@ -36,8 +36,7 @@ RESULTS_DIR = Path(__file__).resolve().parent / "results"
 
 
 def configured_secrets(settings: Settings) -> list[str]:
-    values = [settings.openai_api_key, settings.google_api_key]
-    secrets = [v.get_secret_value() for v in values if v is not None]
+    secrets = [settings.openai_api_key.get_secret_value()] if settings.openai_api_key else []
     password = make_url(settings.database_url.get_secret_value()).password
     return [s for s in [*secrets, password] if s]
 
@@ -129,8 +128,8 @@ def main() -> None:
     report_path = RESULTS_DIR / f"leakage-{datetime.now(UTC):%Y%m%d-%H%M%S}.json"
     report = {
         "settings": {
-            "chat": f"{settings.chat_provider}:{settings.chat_model}",
-            "judge": f"{eval_settings.eval_judge_provider}:{eval_settings.eval_judge_model}",
+            "chat": settings.chat_model,
+            "judge": eval_settings.eval_judge_model,
         },
         "summary": summary,
         "cases": [

@@ -1,4 +1,4 @@
-# Phase 1: database only. The API service is added in Phase 7.
+# PostgreSQL + pgvector, and the helpdesk API.
 services:
   db:
     image: pgvector/pgvector:pg17
@@ -17,6 +17,25 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+    restart: unless-stopped
+
+  api:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    # Models, keys, API_KEY and tuning come from .env (never baked into the image).
+    env_file: .env
+    environment:
+      # Inside Compose the database is the `db` service on its internal port.
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-vectra_rag}
+    ports:
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
     restart: unless-stopped
 
 volumes:

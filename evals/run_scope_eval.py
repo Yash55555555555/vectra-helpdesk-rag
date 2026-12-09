@@ -96,8 +96,8 @@ def main() -> None:
     report_path = RESULTS_DIR / f"scope-{datetime.now(UTC):%Y%m%d-%H%M%S}.json"
     report = {
         "settings": {
-            "chat": f"{settings.chat_provider}:{settings.chat_model}",
-            "embedding": f"{settings.embedding_provider}:{settings.embedding_model}",
+            "chat": settings.chat_model,
+            "embedding": settings.embedding_model,
             "similarity_threshold": settings.similarity_threshold,
         },
         "summary": summary,

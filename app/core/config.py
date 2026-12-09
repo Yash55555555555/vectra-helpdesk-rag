@@ -25,17 +25,14 @@ class Settings(BaseSettings):
 
     # Required, no defaults: the model and its vector size are deployment decisions.
     # EMBEDDING_DIMENSIONS must match the vector column created by the migration.
-    # Changing provider or model re-embeds every article on the next ingestion (the index
+    # Changing the model re-embeds every article on the next ingestion (the index
     # fingerprint includes the model) and needs SIMILARITY_THRESHOLD recalibrated.
-    embedding_provider: Literal["openai", "google_genai"] = "openai"
     embedding_model: str = Field(min_length=1)
     embedding_dimensions: int = Field(gt=0, le=16000)
     # Deliberately no default: the chat model is a production decision. Optional at load
     # time (ingestion does not need it); build_chat_model fails fast if it is missing.
-    chat_provider: Literal["openai", "google_genai"] = "openai"
     chat_model: str | None = None
-    google_api_key: SecretStr | None = None  # needed only when chat_provider=google_genai
-    # OpenAI reasoning models only (e.g. "low"); None = the model's own default.
+    # Reasoning models only (e.g. "low"); None = the model's own default.
     chat_reasoning_effort: str | None = None
 
     # --- Retrieval (tuning values; see evals/ for how they were chosen) ---
@@ -43,10 +40,8 @@ class Settings(BaseSettings):
     retrieval_top_k: int = Field(default=5, ge=1, le=50)
     # Gate: if no chunk reaches this cosine similarity, nothing is returned (the knowledge
     # base does not cover the question). The scale depends on the embedding model, so it is
-    # recalibrated per model (evals/run_retrieval_eval.py). Default: OpenAI
-    # text-embedding-3-small (answerable >= 0.333, out-of-scope <= 0.308). Gemini
-    # gemini-embedding-001 does not separate the two (0.560 vs 0.596): there it is set as a
-    # loose gate (0.55) and the generator's own abstention is the second layer.
+    # recalibrated whenever the model changes (evals/run_retrieval_eval.py). Calibrated for
+    # text-embedding-3-small: answerable best-scores >= 0.333, out-of-scope <= 0.308.
     similarity_threshold: float = Field(default=0.32, ge=0.0, le=1.0)
     # Hybrid only: a chunk below the threshold may still be kept if it is among the top N
     # keyword matches (rescues articles linked by an exact term, e.g. "dispatch"). 0 = off.
@@ -68,6 +63,19 @@ class Settings(BaseSettings):
     db_statement_timeout_ms: int = Field(default=5000, ge=100)
 
     log_level: str = "INFO"
+
+    # --- API ---
+    # Shared secret callers send in the X-API-Key header; the API refuses to start without it.
+    api_key: SecretStr | None = None
+    # Requests per minute per API key. In memory, so per process: use Redis when scaled out.
+    api_rate_limit_per_minute: int = Field(default=120, ge=1)
+
+    # --- Observability: LangSmith tracing (opt-in) ---
+    # Sends one trace per question (masked question, retrieved articles, prompt, model output,
+    # timings) to LangSmith, a third-party service: needs approval before production use.
+    langsmith_tracing: bool = False
+    langsmith_api_key: SecretStr | None = None
+    langsmith_project: str = "vectra-helpdesk"
 
     @field_validator("database_url")
     @classmethod

@@ -146,9 +146,9 @@ def main() -> None:
     report = {
         "dataset": args.dataset.name,
         "settings": {
-            "chat": f"{settings.chat_provider}:{settings.chat_model}",
+            "chat": settings.chat_model,
             "chat_reasoning_effort": settings.chat_reasoning_effort,
-            "judge": f"{eval_settings.eval_judge_provider}:{eval_settings.eval_judge_model}",
+            "judge": eval_settings.eval_judge_model,
         },
         "summary": summary,
         "cases": [

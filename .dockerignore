@@ -1,0 +1,14 @@
+# Secrets never enter the image: configuration comes from the environment at run time.
+.env
+.env.*
+# Local tooling and anything the API does not run.
+.git
+.venv
+**/__pycache__
+*.py[oc]
+tests
+evals
+golden-dataset
+docs
+docker
+*.md

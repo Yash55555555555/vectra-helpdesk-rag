@@ -9,6 +9,9 @@ database down) is logged server-side with its stack trace and the employee gets 
 
 `stream()` is the same function, streaming: safe answer text as it is generated, then the
 validated contract (see generator.py for how streamed text is checked before it is shown).
+
+Personal data is masked once, at this boundary: every later step (retrieval, prompt, model,
+LangSmith traces when enabled) only ever sees the masked question.
 """
 
 import logging
@@ -19,9 +22,13 @@ from typing import Any
 
 from langchain_core.documents import Document
 from langchain_core.retrievers import BaseRetriever
+from langsmith import traceable
 
 from app.core.config import Settings
 from app.core.llm import build_chat_model, build_embeddings
+from app.core.logging import request_id_var
+from app.core.observability import configure_tracing
+from app.core.security import mask_pii
 from app.db.session import get_session_factory
 from app.generation.generator import AnswerDelta, AnswerDone, AnswerGenerator, RagAnswer, StreamEvent
 from app.retrieval.retriever import MAX_QUERY_CHARS, build_retriever
@@ -45,6 +52,30 @@ class PipelineResult:
     failed: bool = False
 
 
+def _trace_inputs(inputs: dict[str, Any]) -> dict[str, Any]:
+    return {"question": inputs["question"]}  # already masked; never the pipeline object
+
+
+def _trace_answer(answer: RagAnswer, retrieved: list[str], **extra: Any) -> dict[str, Any]:
+    return {**answer.model_dump(), "retrieved": retrieved, **extra}
+
+
+def _trace_run_output(result: "PipelineResult") -> dict[str, Any]:
+    return _trace_answer(result.answer, [d.metadata["doc_id"] for d in result.documents], failed=result.failed)
+
+
+def _trace_stream_output(events: list[StreamEvent]) -> dict[str, Any]:
+    done = next(e for e in reversed(events) if isinstance(e, AnswerDone))
+    return _trace_answer(done.answer, [], streamed=any(isinstance(e, AnswerDelta) for e in events),
+                         replaces_stream=done.replaces_stream)
+
+
+def _trace_context() -> dict[str, Any]:
+    """Links a LangSmith trace to the API request's log lines."""
+    request_id = request_id_var.get()
+    return {"metadata": {"request_id": request_id}} if request_id else {}
+
+
 class RagPipeline:
     def __init__(self, retriever: BaseRetriever, generator: AnswerGenerator) -> None:
         self._retriever = retriever
@@ -56,7 +87,10 @@ class RagPipeline:
 
     def run(self, question: str) -> PipelineResult:
         """Like answer_question, but also returns the retrieved documents (for evaluation)."""
-        question = _validated(question)
+        return self._run(_prepared(question), langsmith_extra=_trace_context())
+
+    @traceable(name="rag_answer", run_type="chain", process_inputs=_trace_inputs, process_outputs=_trace_run_output)
+    def _run(self, question: str) -> PipelineResult:
         started = time.perf_counter()
         stage = "retrieval"
         try:
@@ -83,8 +117,9 @@ class RagPipeline:
         """Streaming answer_question: AnswerDelta pieces of safe text, then one AnswerDone with
         the validated contract (authoritative; `replaces_stream` means discard what was shown).
         The question is validated here, before the stream starts."""
-        return self._stream(_validated(question))
+        return self._stream(_prepared(question), langsmith_extra=_trace_context())
 
+    @traceable(name="rag_answer_stream", run_type="chain", process_inputs=_trace_inputs, reduce_fn=_trace_stream_output)
     def _stream(self, question: str) -> Iterator[StreamEvent]:
         started = time.perf_counter()
         try:
@@ -119,13 +154,14 @@ class RagPipeline:
         )
 
 
-def _validated(question: str) -> str:
+def _prepared(question: str) -> str:
+    """Validate, then mask personal data before any retrieval, model call or trace."""
     question = question.strip()
     if not question:
         raise InvalidQuestionError("question is empty")
     if len(question) > MAX_QUERY_CHARS:
         raise InvalidQuestionError(f"question is longer than {MAX_QUERY_CHARS} characters")
-    return question
+    return mask_pii(question)
 
 
 def _unavailable() -> RagAnswer:
@@ -133,6 +169,7 @@ def _unavailable() -> RagAnswer:
 
 
 def build_pipeline(settings: Settings) -> RagPipeline:
+    configure_tracing(settings)
     retriever = build_retriever(settings, get_session_factory(), build_embeddings(settings))
     return RagPipeline(retriever, AnswerGenerator(build_chat_model(settings)))
 

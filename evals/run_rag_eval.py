@@ -143,13 +143,13 @@ def main() -> None:
     report_path = RESULTS_DIR / f"rag-{datetime.now(UTC):%Y%m%d-%H%M%S}.json"
     report = {
         "settings": {
-            "embedding": f"{settings.embedding_provider}:{settings.embedding_model}",
+            "embedding": settings.embedding_model,
             "retrieval_mode": settings.retrieval_mode,
             "retrieval_top_k": settings.retrieval_top_k,
             "similarity_threshold": settings.similarity_threshold,
             "keyword_max_rank": settings.keyword_max_rank,
-            "chat": f"{settings.chat_provider}:{settings.chat_model}",
-            "judge": f"{eval_settings.eval_judge_provider}:{eval_settings.eval_judge_model}",
+            "chat": settings.chat_model,
+            "judge": eval_settings.eval_judge_model,
         },
         "summary": summary,
         "cases": [

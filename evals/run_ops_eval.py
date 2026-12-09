@@ -150,8 +150,8 @@ def main() -> None:
     report_path = RESULTS_DIR / f"ops-{datetime.now(UTC):%Y%m%d-%H%M%S}.json"
     report = {
         "settings": {
-            "chat": f"{settings.chat_provider}:{settings.chat_model}",
-            "embedding": f"{settings.embedding_provider}:{settings.embedding_model}",
+            "chat": settings.chat_model,
+            "embedding": settings.embedding_model,
             "retrieval_top_k": settings.retrieval_top_k,
             "similarity_threshold": settings.similarity_threshold,
         },

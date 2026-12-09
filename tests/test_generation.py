@@ -13,7 +13,6 @@ import pytest
 from langchain_core.documents import Document
 from langchain_core.messages import AIMessageChunk, BaseMessage
 from langchain_core.runnables import RunnableLambda
-from langchain_google_genai import ChatGoogleGenerativeAI, GoogleGenerativeAIEmbeddings
 from langchain_openai import ChatOpenAI, OpenAIEmbeddings
 
 from app.core.config import Settings
@@ -162,27 +161,25 @@ def test_prompt_masks_the_question_and_fences_documents() -> None:
 
 def _settings(**values: Any) -> Settings:
     defaults = {"database_url": "postgresql://u:p@localhost/db", "embedding_model": "m",
-                "embedding_dimensions": 8, "openai_api_key": "sk-test", "google_api_key": None}
+                "embedding_dimensions": 8, "openai_api_key": "sk-test"}
     return Settings(**(defaults | values))
 
 
 def test_build_chat_model_fails_fast_on_missing_configuration() -> None:
     with pytest.raises(MissingConfigurationError, match="CHAT_MODEL"):
         build_chat_model(_settings(chat_model=None))
-    with pytest.raises(MissingConfigurationError, match="GOOGLE_API_KEY"):
-        build_chat_model(_settings(chat_provider="google_genai", chat_model="g"))
+    with pytest.raises(MissingConfigurationError, match="OPENAI_API_KEY"):
+        build_chat_model(_settings(chat_model="some-model", openai_api_key=None))
+    with pytest.raises(MissingConfigurationError, match="OPENAI_API_KEY"):
+        build_embeddings(_settings(openai_api_key=None))
 
 
-@pytest.mark.parametrize(
-    ("provider", "client", "embeddings"),
-    [("openai", ChatOpenAI, OpenAIEmbeddings), ("google_genai", ChatGoogleGenerativeAI, GoogleGenerativeAIEmbeddings)],
-)
-def test_model_factories_use_configured_provider(provider: str, client: type, embeddings: type) -> None:
-    settings = _settings(chat_provider=provider, chat_model="some-model", embedding_provider=provider,
-                         embedding_model="emb-model", google_api_key="g-test")
+def test_model_factories_use_the_configured_openai_models() -> None:
+    settings = _settings(chat_model="some-model", embedding_model="emb-model")
     model = build_chat_model(settings)
-    assert isinstance(model, client) and model.model.endswith("some-model")
-    assert isinstance(build_embeddings(settings), embeddings)
+    assert isinstance(model, ChatOpenAI) and model.model_name == "some-model" and model.stream_usage
+    embeddings = build_embeddings(settings)
+    assert isinstance(embeddings, OpenAIEmbeddings) and embeddings.model == "emb-model" and embeddings.dimensions == 8
 
 
 # ---------------------------------------------------------------- streaming
@@ -239,9 +236,6 @@ def test_stream_without_documents_makes_no_model_call() -> None:
     assert deltas == [] and done.answer == REFUSAL and model.calls == []
 
 
-def test_real_providers_build_structured_output_as_model_then_parser() -> None:
-    """The streaming path relies on LangChain building structured output as (model | parser)."""
-    settings = _settings(chat_model="some-model", google_api_key="g-test")
-    for provider in ("openai", "google_genai"):
-        model = build_chat_model(settings.model_copy(update={"chat_provider": provider}))
-        AnswerGenerator(model)  # raises TypeError if the shape changes
+def test_openai_structured_output_is_built_as_model_then_parser() -> None:
+    """The generator relies on LangChain building structured output as (model | parser)."""
+    AnswerGenerator(build_chat_model(_settings(chat_model="some-model")))  # TypeError if the shape changes

@@ -6,9 +6,9 @@ readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
     "alembic>=1.20.1",
+    "fastapi>=0.166.0",
     "langchain>=1.5.2",
     "langchain-core>=1.9.2",
-    "langchain-google-genai>=4.5.4",
     "langchain-openai>=1.8.7",
     "openai>=3.65.0",
     "pgvector>=0.5.1",
@@ -17,12 +17,16 @@ dependencies = [
     "pyyaml>=6.0.4",
     "sqlalchemy>=2.1.10",
     "tiktoken>=0.14.0",
+    "uvicorn>=0.56.0",
 ]
 
 [dependency-groups]
 dev = [
     "deepeval>=4.3.7",
     "pytest>=9.2.0",
+]
+ui = [
+    "streamlit>=1.68.0",
 ]
 
 [tool.pytest.ini_options]

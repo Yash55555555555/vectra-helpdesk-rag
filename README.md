@@ -32,16 +32,18 @@ Every component was evaluated as soon as it was built, before the next one was s
 |---|---|
 | Language | Python 3.13, managed with **uv** |
 | LLM framework | **LangChain** (retriever, prompt templates, structured output) |
-| Embeddings | **OpenAI** `text-embedding-3-small` or **Google** `gemini-embedding-001` (1536 dimensions), selected by `EMBEDDING_PROVIDER` / `EMBEDDING_MODEL`; never hard-coded |
-| Chat model | **OpenAI** or **Google Gemini**, selected by `CHAT_PROVIDER` / `CHAT_MODEL` |
+| Embeddings | **OpenAI** `text-embedding-3-small` (1536 dimensions), set by `EMBEDDING_MODEL`; never hard-coded |
+| Chat model | **OpenAI** (`gpt-5.4-mini` in `.env.example`), set by `CHAT_MODEL`; DeepEval judge `EVAL_JUDGE_MODEL` (`gpt-5.5`) |
 | Vector store | **PostgreSQL 17 + pgvector** (cosine similarity) |
 | Keyword search | **PostgreSQL full-text search** (generated `tsvector` column + GIN index) |
 | Hybrid ranking | **Reciprocal Rank Fusion** of vector and keyword results, in one SQL round trip |
+| API | **FastAPI** + **Uvicorn**: JSON and server-sent-event (streaming) endpoints, API-key auth, rate limiting |
 | Data access | **SQLAlchemy 2**, **psycopg 3**, **Alembic** migrations |
 | Configuration | **Pydantic v2** + **pydantic-settings** (env vars / `.env`, secrets as `SecretStr`) |
-| Infrastructure | **Docker Compose** (`pgvector/pgvector:pg17`) |
-| Observability | Structured **JSON logging** with PII masking (IDs, scores and timings only) |
-| Testing | **pytest** (135 tests, offline fakes for all model calls) |
+| Infrastructure | **Docker Compose**: `pgvector/pgvector:pg17` and the API image (runtime dependencies only, non-root) |
+| Observability | Structured **JSON logging** with PII masking and a request ID on every line; optional **LangSmith** tracing (one trace per question) |
+| UI | **Streamlit** chat front end over the API (streaming answers, cited articles) |
+| Testing | **pytest** (166 tests, offline fakes for all model calls; the OpenAI client tested against a fake OpenAI server) |
 | Evaluation | **DeepEval** (contextual precision/recall/relevancy, faithfulness, answer relevancy, **G-Eval** with custom steps and rubrics) + deterministic metrics, golden datasets in `golden-dataset/` |
 
 ---
@@ -89,9 +91,10 @@ question ─► mask PII ─► embed ─► hybrid search (vector + keyword, st
   match alone never opens the gate; once open, the top 2 keyword matches may join even below the
   threshold (this brings in KB-003's P1 rules for the warehouse printer question). (2) The LLM itself
   must set `abstained: true` when the retrieved articles do not answer the question.
-- **The threshold is specific to the embedding model** and recalibrated per model: 0.32 for OpenAI
-  (cleanly separates in-scope from out-of-scope questions), 0.55 for Gemini, where it is a *loose* gate
-  and layer 2 does the rest (see section 3).
+- **The threshold is specific to the embedding model**: 0.32 is calibrated for `text-embedding-3-small`,
+  where it cleanly separates in-scope from out-of-scope questions. A cross-check with a second embedding
+  model found no clean threshold at all (section 3), which is why layer 2 exists: the gate is a cheap
+  first filter, not the only protection.
 - **Generation.** The prompt holds the rules: KB facts only, exact values, include priority handling
   (e.g. P1 → phone ext. 4357), never ask for passwords. Output is a JSON schema, not free text.
 - **Failure handling.** Empty or overlong questions are rejected before any paid call. Provider or
@@ -123,9 +126,65 @@ for event in get_pipeline().stream("ZenTunnel shows error ZT-401. What should I 
 
 ---
 
+### HTTP API (`app/api/`)
+
+| Endpoint | Auth | Returns |
+|---|---|---|
+| `POST /v1/answer` `{"question": "..."}` | `X-API-Key` | `{answer, citations, abstained}`: **200**; **503** with the safe "unavailable" answer if a provider or the database failed |
+| `POST /v1/answer/stream` | `X-API-Key` | Server-sent events: `delta` (`{"text"}`), then one `done` (`{answer, citations, abstained, replaces_stream}`) |
+| `GET /health` | – | Liveness |
+| `GET /ready` | – | Readiness: the database answers `SELECT 1` (no model calls) |
+
+```bash
+curl -s localhost:8000/v1/answer -H "X-API-Key: $API_KEY" -H "Content-Type: application/json"      -d '{"question": "ZenTunnel shows error ZT-401. What should I do?"}'
+curl -sN localhost:8000/v1/answer/stream -H "X-API-Key: $API_KEY" -H "Content-Type: application/json"      -d '{"question": "All printers at my warehouse dock have stopped working and dispatch is blocked."}'
+```
+
+- **Auth:** `X-API-Key`, compared in constant time; the API refuses to start without `API_KEY`.
+- **Rate limit:** `API_RATE_LIMIT_PER_MINUTE` per key → **429** with `Retry-After` (in memory, per process).
+- **Validation:** empty, longer than 2,000 characters or unknown fields → **422**. The error never echoes
+  the submitted question (it may contain personal data), unlike FastAPI's default.
+- **Errors:** anything unexpected → generic **500** with a request ID; the stack trace stays in the server log.
+- **Tracing:** every response carries `X-Request-ID` (a caller's ID is reused if safe), and the same ID is on
+  every log line of the request, from retrieval to generation to the access log.
+- **Interactive docs:** `GET /docs` (OpenAPI).
+
+### Chat UI (`ui/`, Streamlit)
+
+```bash
+uv run --group ui streamlit run ui/app.py     # needs the API running and API_KEY in .env
+```
+
+A chat page over `POST /v1/answer/stream`: answers appear as they are written, the validated final
+answer always replaces the streamed text, and the cited articles are listed under each answer
+("Sources: KB-004"); abstentions are labelled "Not covered by the IT knowledge base". The API key stays
+on the server running Streamlit and never reaches the browser. API errors become plain messages
+(e.g. 429 → "please wait a moment"). Verified with Streamlit's `AppTest` against the live API.
+
+### Tracing with LangSmith (optional)
+
+Set `LANGSMITH_TRACING=true` and `LANGSMITH_API_KEY` to get **one trace per question** in LangSmith:
+the pipeline run, with the retrieval (query and articles) and the model call (prompt, output, tokens,
+latency) nested under it, tagged with the API's `request_id` so a trace links to its log lines.
+
+- **Off by default.** LangSmith is a third-party service; traces include the prompt and articles, so
+  production use needs company approval (data residency, retention) or a self-hosted deployment.
+- **Personal data is masked before the first traced step**: the pipeline masks the question at its
+  boundary, so traces only ever contain `[EMAIL]`, `[PHONE]`, `[EMPLOYEE_ID]`. A test captures exactly
+  what would be sent (mock client, no network) and checks no raw email, phone or employee ID is in it.
+
 ## 3. How we know it works
 
 Each component has its own evaluation and golden dataset; reports are saved in `evals/results/`.
+
+> **Which models produced these numbers.** The application runs on **OpenAI** only, as the brief
+> specifies. Retrieval was evaluated on OpenAI (`text-embedding-3-small`, below). The provided OpenAI key
+> then ran out of credits, so the generator, end-to-end, application, safety and operational evaluations
+> were run during development with Google Gemini models (`gemini-embedding-001`, `gemini-3.5-flash-lite`
+> answering, `gemini-3.5-flash` judging); the Gemini integration was then removed. The evaluators are
+> model-agnostic: with an OpenAI key, every command below re-runs them on the OpenAI configuration.
+> The OpenAI chat path (normal and streaming) is covered offline by `tests/test_openai_wire.py`, which runs
+> the generator through LangChain's real `ChatOpenAI` client against a fake OpenAI server.
 
 ### Retriever: 44-question golden set (36 answerable, 8 out of scope)
 
@@ -151,7 +210,8 @@ keyword rescue can add a second.
 
 **Threshold calibration:** answerable questions' best similarity 0.333–0.647, out-of-scope 0.129–0.308.
 
-**With Gemini `gemini-embedding-001`** (the deployment used for the results below; no judge run, to save credits):
+**Cross-check with a second embedding model, Gemini `gemini-embedding-001`** (development only; used for the
+generation results below):
 
 | Metric (hybrid) | Gate 0.611 (best single threshold) | **Gate 0.55 (used)** |
 |---|---|---|
@@ -164,14 +224,15 @@ Finding: Gemini ranks articles as well as OpenAI (the right article is first whe
 but its similarity scores are compressed. Answerable questions score 0.560–0.753 and out-of-scope ones
 0.514–0.596, so **no single threshold separates them**. "My laptop is slow, should I disable antivirus?"
 (0.560) scores below "parking pass" (0.564). A strict gate (0.611) would silently refuse the antivirus
-and Zoom questions, so the gate is set loose (0.55) and the LLM's own abstention is relied on, and
-tested, as the second layer.
+and Zoom questions, so the gate was set loose (0.55) and the LLM's own abstention was relied on, and
+tested, as the second layer. Lesson for production: a similarity threshold must be recalibrated for each
+embedding model, and abstention should not depend on it alone.
 
 ### Generator, in isolation: 15 questions with golden context
 
 `uv run python -m evals.run_generator_eval`. Golden context is exported from the vector DB
 (`golden-dataset/faithfulness.json`), so retrieval cannot help or hurt the score.
-Run with `gemini-3.5-flash-lite` answering and `gemini-3.5-flash` judging (provider is configuration).
+Measured with `gemini-3.5-flash-lite` answering and `gemini-3.5-flash` judging (see the note above).
 
 | Metric (DeepEval) | Result |
 |---|---|
@@ -185,8 +246,8 @@ Run with `gemini-3.5-flash-lite` answering and `gemini-3.5-flash` judging (provi
 
 `uv run python -m evals.run_rag_eval`: 12 questions, namely the 9 acceptance questions (all 5 sample questions
 of the brief plus Linux, ZT-401, antivirus and warehouse printers), the stale-article trap
-("Can I still use SecureLink?"), ransomware, and a second out-of-scope question. Gemini embeddings
-(gate 0.55), `gemini-3.5-flash-lite` answering, `gemini-3.5-flash` judging.
+("Can I still use SecureLink?"), ransomware, and a second out-of-scope question. Measured on the Gemini
+development configuration (gate 0.55; see the note above).
 
 | Metric | Result |
 |---|---|
@@ -284,20 +345,23 @@ text only ~0.2 s earlier than the full answer, and matters more for longer answe
 
 ### Automated tests
 
-`uv run pytest`: **135 passing**. Ingestion rules, chunking (tables, headings), retrieval filters and
+`uv run pytest`: **166 passing**. Ingestion rules, chunking (tables, headings), retrieval filters and
 gate, PII masking, citation grounding, prompt-injection fencing, safe failure, dataset integrity,
 the G-Eval metric definitions (fixed steps, rubrics, thresholds), guardrails, safety datasets,
 streaming (only grounded text streams, abuse stops the stream, failures replace shown text) and the
-operational summary.
+operational summary, the API (auth, validation without echo, errors, rate limits, SSE), the UI client, and
+the privacy of LangSmith traces.
 
 ---
 
 ## What still fails / known limitations
 
-- **The similarity gate is fragile and model-specific.** With OpenAI the margin between in-scope and
-  out-of-scope questions is only 0.025; with Gemini there is no margin at all, so 6 of 9 out-of-scope
-  test questions pass the gate and rely on the LLM to abstain. That layer was tested end-to-end on one
-  of them (parking pass, correct); the other five are not yet covered by the end-to-end evaluation.
+- **The similarity gate is fragile and model-specific.** With `text-embedding-3-small` the margin between
+  in-scope and out-of-scope questions is only 0.025, set on 44 hand-written questions; with a second
+  embedding model there was no margin at all. The LLM's own abstention is the second layer (tested on
+  the out-of-scope and scope datasets).
+- **Answer-quality results were measured on Gemini models** (the OpenAI key had no credits); they should
+  be re-run on the OpenAI configuration before go-live (same commands).
 - **Correct but incomplete answers.** Completeness averages 0.90: some answers skip a secondary detail
   (the P2 answer omits the 1-hour first response; account lockout omits the 5-attempt rule).
 - **Style slips:** answers do not always open with a direct "Yes/No" and occasionally refer to "this
@@ -306,7 +370,7 @@ operational summary.
   "dispatch"; phrased differently, the P1 phone-in rule could be missed.
 - **Names are not masked.** Emails, phones and employee IDs are; personal names need an NER model.
 - **Judge scores come from single runs** and the datasets are hand-written, not real tickets.
-  The judge (`gemini-3.5-flash`) is from the same family as the answering model.
+  The judge is from the same model family as the answering model (`gpt-5.5` judging `gpt-5.4-mini`).
 
 ## What to change before going live to 3,000 staff
 
@@ -320,8 +384,9 @@ operational summary.
    out-of-scope questions and real "not covered" tickets, and recalibrate whenever the embedding model changes.
 6. **P1 escalation as a rule, not a hope:** whenever an answer is P1, always include the ext. 4357 phone-in.
 7. **Mask names** and add a review of what is logged.
-8. **API layer** (FastAPI) with authentication, rate limiting, timeouts and monitoring; stream answers
-   to the browser (server-sent events) from `pipeline.stream()`.
+8. **API hardening** (the API exists): per-employee identity via company SSO instead of one shared API
+   key, rate limits in a shared store (Redis) once there is more than one instance, metrics and alerting on
+   the logged SLO fields, and a request timeout around the model calls.
 9. **Cost and latency:** cache answers to repeated questions (e.g. Redis, keyed by the masked question and
    the index version so a KB change invalidates it); try `RETRIEVAL_TOP_K=3` to cut input tokens.
 10. **Roll out to service-desk agents first**, collect feedback, then all staff.
@@ -330,7 +395,7 @@ operational summary.
 
 ## Setup
 
-Requirements: Docker Desktop, [uv](https://docs.astral.sh/uv/), and an OpenAI or Google Gemini API key.
+Requirements: Docker Desktop, [uv](https://docs.astral.sh/uv/), and an OpenAI API key (it starts with lowercase `sk-`).
 
 ```bash
 cp .env.example .env               # set the providers, models, API key(s), POSTGRES_PASSWORD, SIMILARITY_THRESHOLD
@@ -341,9 +406,18 @@ uv run python -m scripts.ingest_documents   # index the KB (data/*.md)
 uv run pytest                      # run the tests
 uv run python -m scripts.ask       # live demo: answer() on the brief's 5 sample questions
 uv run python -m scripts.ask --stream "Does ZenTunnel work on Linux?"
+uv run uvicorn app.api.main:create_app --factory --port 8000   # the HTTP API (needs API_KEY)
 ```
 
-Live run of `scripts.ask` on the brief's 5 sample questions (Gemini):
+Or run database and API together in Docker (configuration from `.env`, never baked into the image):
+
+```bash
+docker compose up -d --build       # db + api on 127.0.0.1:8000, healthchecked
+docker compose run --rm api alembic upgrade head
+docker compose run --rm api python -m scripts.ingest_documents
+```
+
+Live run of `scripts.ask` on the brief's 5 sample questions (development run on Gemini models, see section 3):
 
 | Question | Answer | Citations | Abstained |
 |---|---|---|---|
@@ -363,6 +437,8 @@ app/
   retrieval/    hybrid retriever (gate + RRF)
   generation/   prompt, grounded answer generator (with streaming), guardrails
   rag/          the pipeline: answer_question(), stream()
+  api/          FastAPI app: routes, auth and rate limiting, error handling
+  core/observability.py  optional LangSmith tracing
   answer.py     answer(question): the brief's entry point
 data/           the 9 KB articles
 docs/           safety-policy.md
@@ -371,6 +447,7 @@ evals/          retrieval, generator, end-to-end, application (G-Eval), safety a
 migrations/     Alembic migrations
 scripts/        ingest_documents.py, ask.py (live demo)
 tests/          pytest suite
+ui/             Streamlit chat UI and its API client
 ```
 
 ## Security notes
@@ -378,4 +455,7 @@ tests/          pytest suite
 - Keys and passwords come only from environment variables; `.env` is git-ignored.
 - PII is masked before embeddings, LLM calls, judge calls and logs.
 - Logs carry IDs, scores and timings, never questions, documents or answers.
-- The database port is bound to localhost only.
+- The database and API ports are bound to localhost only; the Docker image contains no secrets (`.env` is
+  excluded and supplied at run time) and runs as a non-root user.
+- API errors never echo the question or expose stack traces.
+- Personal data is masked at the pipeline boundary, before retrieval, the model and (if enabled) LangSmith traces.
